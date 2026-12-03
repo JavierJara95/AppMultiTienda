@@ -14,6 +14,7 @@ import retrofit2.HttpException
 
 @Composable
 fun UsuariosScreen() {
+    val contexto = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     var opciones by remember { mutableStateOf(emptyMap<String,List<String>>()) }
     var nombre by remember { mutableStateOf("") }
@@ -26,7 +27,10 @@ fun UsuariosScreen() {
     LaunchedEffect(intento) {
         try { opciones = CuentasRemotas.roles(); mensaje = "" }
         catch (e: java.io.IOException) { mensaje = "No se pudo conectar." }
-        catch (e: HttpException) { mensaje = "No se pudieron cargar los permisos." }
+        catch (e: HttpException) {
+            if (e.code() == 403) contexto.avisarPermisoDenegado()
+            mensaje = "No se pudieron cargar los permisos."
+        }
     }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Crear usuario", style = MaterialTheme.typography.headlineSmall)
@@ -54,7 +58,7 @@ fun UsuariosScreen() {
                         CuentasRemotas.crear(Alta(nombre,clave,rol,permisos))
                         mensaje="Cuenta creada: $nombre"; nombre=""; clave=""; permisos=emptySet()
                     } catch(e: HttpException) {
-                        mensaje=when(e.code()){409 -> "Ese usuario ya existe.";403 -> "Acceso denegado.";else -> "El servidor rechazó la solicitud."}
+                        mensaje=when(e.code()){409 -> "Ese usuario ya existe.";403 -> { contexto.avisarPermisoDenegado(); "" };else -> "El servidor rechazó la solicitud."}
                     } catch(e: java.io.IOException){ mensaje="No se pudo confirmar la creación." }
                     finally { ocupado=false }
                 }

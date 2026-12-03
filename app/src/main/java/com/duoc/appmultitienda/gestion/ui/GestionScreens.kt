@@ -716,6 +716,10 @@ fun DashboardScreen(d: Datos, onIr: (String) -> Unit) {
         )
         Secundario("Historial", icon = Icons.Default.History) { onIr("historial") }
         Secundario("Sucursales", icon = Icons.Default.Storefront) { onIr("sucursales") }
+        Tarjeta {
+            Text("Usuarios", style = MaterialTheme.typography.titleMedium)
+            Principal("Crear usuario") { onIr("usuarios") }
+        }
     }
 }
 

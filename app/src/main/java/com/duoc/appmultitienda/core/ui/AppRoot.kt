@@ -82,8 +82,13 @@ private fun SesionActiva(
             g.ocupadoSucursal ||
             g.exportacion in listOf("PREPARANDO", "ELEGIR", "SELECTOR", "GUARDANDO")
     fun habilitada(ruta: String) = Rutas.permiteAccion(user.rol, user.permisos, ruta)
+    fun comprobarPermiso(ruta: String): Boolean {
+        val permitido = habilitada(ruta)
+        if (!permitido) context.avisarPermisoDenegado()
+        return permitido
+    }
     val ir: (String) -> Unit = { target ->
-        val permitida = habilitada(target)
+        val permitida = comprobarPermiso(target)
         val next =
             if (!gerente && d.tiendaId == null && target !in setOf("ubicacion", "perfil"))
                 "ubicacion"
@@ -356,8 +361,14 @@ private fun SesionActiva(
                                 InicioOperadorScreen(
                                     d,
                                     { a ->
-                                        op.accion(a)
-                                        ir("escaner")
+                                        val ruta = when (a) {
+                                            "ENTRADA", "SALIDA" -> "movimiento"
+                                            else -> a
+                                        }
+                                        if (comprobarPermiso(ruta)) {
+                                            op.accion(a)
+                                            ir("escaner")
+                                        }
                                     },
                                     { ir("ubicacion") },
                                     {
@@ -390,8 +401,8 @@ private fun SesionActiva(
                             ProductoScreen(
                                 producto,
                                 d,
-                                { op.abrirMovimiento() },
-                                { op.abrirConteo() },
+                                { if (comprobarPermiso("movimiento")) op.abrirMovimiento() },
+                                { if (comprobarPermiso("conteo")) op.abrirConteo() },
                                 {
                                     gestion.historial(
                                         HistorialFiltro(sku = producto?.producto?.sku ?: "TODOS")
@@ -460,7 +471,7 @@ private fun SesionActiva(
                             HistorialScreen(d, g.historial, g.erroresHistorial, gestion::historial)
                         }
                         composable("alertas") {
-                            AlertasScreen(d, gestion::abrirReposicion) { ir("diferencias") }
+                            AlertasScreen(d, { item -> if (comprobarPermiso("reposicion")) gestion.abrirReposicion(item) }) { ir("diferencias") }
                         }
                         composable("reposicion") {
                             ReposicionScreen(
