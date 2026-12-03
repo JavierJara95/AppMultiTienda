@@ -8,7 +8,11 @@ import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.*
 
 data class Alta(val nombre: String, val clave: String, val rol: String, val permisos: Set<String>)
+data class CuentaResumen(val nombre: String, val rol: String, val permisos: Set<String>, val activa: Boolean)
 interface CuentasApi {
+    @GET("api/usuarios") suspend fun listar(@Header("Authorization") acceso: String): List<CuentaResumen>
+    @PUT("api/usuarios/{nombre}") suspend fun editar(@Header("Authorization") acceso: String, @Path("nombre") nombre: String, @Body cuenta: CuentaResumen)
+    @DELETE("api/usuarios/{nombre}") suspend fun eliminar(@Header("Authorization") acceso: String, @Path("nombre") nombre: String)
     @GET("api/sesion") suspend fun sesion(@Header("Authorization") acceso: String): Usuario
     @GET("api/usuarios/roles") suspend fun roles(@Header("Authorization") acceso: String): Map<String,List<String>>
     @POST("api/usuarios") suspend fun crear(@Header("Authorization") acceso: String, @Body alta: Alta)
@@ -21,6 +25,10 @@ object CuentasRemotas {
         val credencial = Credentials.basic(nombre.trim().lowercase(), clave, Charsets.UTF_8)
         return api.sesion(credencial).also { acceso = credencial }
     }
+    suspend fun listar() = api.listar(acceso)
+    suspend fun editar(cuenta: CuentaResumen) = api.editar(acceso, cuenta.nombre, cuenta)
+    suspend fun eliminar(nombre: String) = api.eliminar(acceso, nombre)
+    suspend fun vigente() = api.sesion(acceso)
     fun salir() { acceso = "" }
     suspend fun roles() = api.roles(acceso)
     suspend fun crear(alta: Alta) = api.crear(acceso, alta)

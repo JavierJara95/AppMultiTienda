@@ -719,6 +719,7 @@ fun DashboardScreen(d: Datos, onIr: (String) -> Unit) {
         Tarjeta {
             Text("Usuarios", style = MaterialTheme.typography.titleMedium)
             Principal("Crear usuario") { onIr("usuarios") }
+            Secundario("Administrar usuarios") { onIr("administrar_usuarios") }
         }
     }
 }

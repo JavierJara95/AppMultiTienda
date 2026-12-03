@@ -37,6 +37,23 @@ fun AppRoot(repo: InventarioGateway, amplia: Boolean = false) {
     val datos by repo.datos.collectAsStateWithLifecycle()
     val acceso by sesion.acceso.collectAsStateWithLifecycle()
     key(datos.usuario?.id) {
+        val identidad = datos.usuario
+        val ciclo = LocalLifecycleOwner.current.lifecycle
+        LaunchedEffect(identidad, ciclo) {
+            if (identidad != null) ciclo.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                while (isActive) {
+                    try {
+                        if (com.duoc.appmultitienda.core.data.CuentasRemotas.vigente() != identidad) {
+                            sesion.logout()
+                            break
+                        }
+                    } catch (e: retrofit2.HttpException) {
+                        if (e.code() == 401 || e.code() == 403) { sesion.logout(); break }
+                    } catch (_: java.io.IOException) { /* Reintentar al recuperar la conexión. */ }
+                    delay(15_000)
+                }
+            }
+        }
         if (datos.usuario == null) LoginScreen(acceso, sesion::editar, sesion::login)
         else if (datos.usuario?.rol == "GERENCIA") GerenciaOriginalRoot(repo, sesion)
         else SesionActiva(repo, datos, sesion, amplia)
@@ -508,6 +525,7 @@ private fun SesionActiva(
                                 gestion::cambiarSucursal,
                             )
                         }
+                        composable("administrar_usuarios") { if ("usuarios" in user.permisos) AdministrarUsuariosScreen() }
                         composable("usuarios") { if ("usuarios" in user.permisos) UsuariosScreen() }
                         composable("perfil") {
                             Pagina {

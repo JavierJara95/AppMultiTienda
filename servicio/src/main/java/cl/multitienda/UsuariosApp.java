@@ -35,7 +35,7 @@ public class UsuariosApp {
     @Bean UserDetailsService login() {
         return nombre -> db.query("select * from cuentas where nombre=?", (rs,i) ->
             User.withUsername(rs.getString("nombre")).password("{bcrypt}"+rs.getString("hash"))
-            .authorities(rs.getString("permisos").split(",")).build(), nombre).stream()
+            .disabled(!rs.getBoolean("activa")).authorities(rs.getString("permisos").split(",")).build(), nombre).stream()
             .findFirst().orElseThrow(() -> new UsernameNotFoundException("Cuenta desconocida"));
     }
     @Bean ApplicationRunner inicializar() {
@@ -62,5 +62,50 @@ public class UsuariosApp {
         try { db.update("insert into cuentas(nombre,hash,rol,permisos) values(?,?,?,?)",
             a.nombre(),encoder.encode(a.clave()),a.rol(),String.join(",",a.permisos())); }
         catch(DuplicateKeyException e) { throw new ResponseStatusException(HttpStatus.CONFLICT,"Usuario existente"); }
+    }
+
+    record Acceso(String rol, Set<String> permisos, boolean activa) {}
+    record Resumen(String nombre, String rol, Set<String> permisos, boolean activa) {
+        boolean administra() {
+            return activa && rol.equals("ADMIN") && permisos.contains("usuarios");
+        }
+    }
+
+    private List<Resumen> cuentas(boolean bloquear) {
+        return db.query("select nombre, rol, permisos, activa from cuentas order by nombre" +
+                (bloquear ? " for update" : ""), (rs,i) ->
+                new Resumen(rs.getString("nombre"), rs.getString("rol"),
+                    Set.of(rs.getString("permisos").split(",")), rs.getBoolean("activa")));
+    }
+
+    @GetMapping("/api/usuarios")
+    List<Resumen> listar() { return cuentas(false); }
+
+    private void verificarCambio(String actor, String nombre, boolean conservaGestion) {
+        var filas = cuentas(true);
+        if (filas.stream().noneMatch(c -> c.nombre().equals(actor) && c.administra()))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        var anterior = filas.stream().filter(c -> c.nombre().equals(nombre)).findFirst()
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (anterior.administra() && !conservaGestion && filas.stream().filter(Resumen::administra).count() == 1)
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Debe quedar un administrador activo");
+    }
+
+    @PutMapping("/api/usuarios/{nombre}")
+    @org.springframework.transaction.annotation.Transactional
+    public void modificar(Principal actor, @PathVariable String nombre, @RequestBody Acceso acceso) {
+        if (!Permisos.validos(acceso.rol(), acceso.permisos()))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        verificarCambio(actor.getName(), nombre, acceso.activa() && acceso.rol().equals("ADMIN")
+            && acceso.permisos().contains("usuarios"));
+        db.update("update cuentas set rol=?, permisos=?, activa=? where nombre=?", acceso.rol(),
+            String.join(",", acceso.permisos()), acceso.activa(), nombre);
+    }
+
+    @DeleteMapping("/api/usuarios/{nombre}")
+    @org.springframework.transaction.annotation.Transactional
+    public void eliminar(Principal actor, @PathVariable String nombre) {
+        verificarCambio(actor.getName(), nombre, false);
+        db.update("delete from cuentas where nombre=?", nombre);
     }
 }
