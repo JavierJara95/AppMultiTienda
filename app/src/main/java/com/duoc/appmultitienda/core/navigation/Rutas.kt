@@ -11,7 +11,7 @@ object Rutas {
             "reposicion",
             "reposicion_recibida",
         )
-    val gerencia = setOf("dashboard", "reportes", "exportacion_resultado", "sucursales", "catalogo")
+    val gerencia = setOf("usuarios", "dashboard", "reportes", "exportacion_resultado", "sucursales", "catalogo")
     val operacion = setOf("movimiento", "revision", "comprobante", "conteo", "conteo_recibido")
 
     fun permite(rol: String, ruta: String): Boolean =
@@ -25,6 +25,19 @@ object Rutas {
             ruta in setOf("historial", "alertas", "perfil") -> true
             else -> false
         }
+
+    fun permiteAccion(rol: String, permisos: Set<String>, ruta: String): Boolean {
+        val permiso = when (ruta) {
+            "diferencias", "conflicto", "resolucion_recibida" -> "resolver"
+            "revision", "comprobante" -> "movimiento"
+            "conteo_recibido" -> "conteo"
+            "reposicion_recibida" -> "reposicion"
+            "exportacion_resultado" -> "reportes"
+            "usuarios", "catalogo", "sucursales", "reportes", "movimiento", "conteo", "resolver", "reposicion" -> ruta
+            else -> null
+        }
+        return permite(rol, ruta) && (permiso == null || permiso in permisos)
+    }
 
     val titulos =
         mapOf(

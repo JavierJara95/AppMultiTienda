@@ -5,6 +5,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class RutasRolesActivoTest {
+    @Test fun soloConteoImpideRevisarMovimiento() {
+        val permisos = setOf("conteo")
+        assertTrue(Rutas.permiteAccion("OPERADOR", permisos, "conteo"))
+        assertFalse(Rutas.permiteAccion("OPERADOR", permisos, "revision"))
+    }
+
+    @Test fun adminSinPrivilegioNoPuedeCrearUsuarios() {
+        assertFalse(Rutas.permiteAccion("ADMIN", setOf("catalogo"), "usuarios"))
+        assertTrue(Rutas.permiteAccion("ADMIN", setOf("usuarios"), "usuarios"))
+    }
+
     @Test fun soloAdminGestionaProductos() {
         assertTrue(Rutas.permite("ADMIN", "catalogo"))
         assertFalse(Rutas.permite("OPERADOR", "catalogo"))

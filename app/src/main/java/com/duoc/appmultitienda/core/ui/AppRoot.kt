@@ -81,8 +81,9 @@ private fun SesionActiva(
             g.reposicion.ocupado ||
             g.ocupadoSucursal ||
             g.exportacion in listOf("PREPARANDO", "ELEGIR", "SELECTOR", "GUARDANDO")
+    fun habilitada(ruta: String) = Rutas.permiteAccion(user.rol, user.permisos, ruta)
     val ir: (String) -> Unit = { target ->
-        val permitida = Rutas.permite(user.rol, target)
+        val permitida = habilitada(target)
         val next =
             if (!gerente && d.tiendaId == null && target !in setOf("ubicacion", "perfil"))
                 "ubicacion"
@@ -143,7 +144,7 @@ private fun SesionActiva(
                     Tab("historial", "Historial", Icons.Default.History),
                     Tab("perfil", "Perfil", Icons.Default.PersonOutline),
                 )
-        }
+        }.filter { habilitada(it.ruta) }
     val seleccion =
         when (ruta) {
             "manual",
@@ -198,7 +199,8 @@ private fun SesionActiva(
                         ir("perfil")
                     },
                 )
-                if (gerente) DropdownMenuItem(
+                if (gerente && "usuarios" in user.permisos) DropdownMenuItem(text={ Text("Usuarios") }, onClick={ opciones=false; ir("usuarios") })
+                if (gerente && "catalogo" in user.permisos) DropdownMenuItem(
                     text = { Text("Gestionar productos") },
                     enabled = !busy,
                     onClick = { opciones = false; ir("catalogo") },
@@ -495,6 +497,7 @@ private fun SesionActiva(
                                 gestion::cambiarSucursal,
                             )
                         }
+                        composable("usuarios") { if ("usuarios" in user.permisos) UsuariosScreen() }
                         composable("perfil") {
                             Pagina {
                                 Text(user.nombre, style = MaterialTheme.typography.headlineSmall)
@@ -505,7 +508,7 @@ private fun SesionActiva(
                                 }
                                 AvisoBox(
                                     "Demostración académica",
-                                    "Usuarios y datos ficticios. Todas las operaciones se guardan localmente.",
+                                    "Usuarios y datos ficticios. Inventario local y cuentas en el servicio de usuarios.",
                                 )
                                 if (!gerente) Secundario("Cambiar ubicación") { ir("ubicacion") }
                                 Principal("Cerrar sesión", enabled = !busy) { sesion.logout() }

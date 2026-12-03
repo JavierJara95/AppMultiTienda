@@ -1,6 +1,6 @@
 package com.duoc.appmultitienda.core.model
 
-data class Usuario(val id: String, val nombre: String, val rol: String, val tiendas: List<String>)
+data class Usuario(val id: String, val nombre: String, val rol: String, val tiendas: List<String>, val permisos: Set<String> = emptySet())
 
 data class Sesion(val token: String, val usuario: Usuario)
 

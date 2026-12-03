@@ -15,7 +15,7 @@ import java.util.UUID
 class FlujosLocalesInstrumentadosTest {
     @Test fun cuatroRoles_Permisos_Conteo_Persistencia_Informes() = runBlocking {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-        val repo = LocalInventarioGateway(ctx)
+        val repo = LocalInventarioGateway(ctx, ::autenticarPrueba)
         repo.login("op.alameda", "demo123")
         assertEquals("OPERADOR", repo.datos.value.usuario?.rol)
         repo.seleccionar("SUC-01")
@@ -55,7 +55,7 @@ class FlujosLocalesInstrumentadosTest {
         repo.logout()
 
         // Segunda instancia: consulta lo guardado en la MISMA base Room existente.
-        val repoReabierto = LocalInventarioGateway(ctx)
+        val repoReabierto = LocalInventarioGateway(ctx, ::autenticarPrueba)
         repoReabierto.login("admin", "demo123")
         assertTrue(repoReabierto.datos.value.snapshot.sucursales.any { it.id == "SUC-03" && it.activa })
         assertEquals(contado, repoReabierto.datos.value.snapshot.existencias.first {

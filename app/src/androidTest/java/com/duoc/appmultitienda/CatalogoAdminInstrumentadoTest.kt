@@ -15,7 +15,7 @@ import org.junit.runner.RunWith
 class CatalogoAdminInstrumentadoTest {
     @Test fun adminCreaEditaDesactivaYConservaDatosEnRoom() = runBlocking {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-        val repo = LocalInventarioGateway(ctx)
+        val repo = LocalInventarioGateway(ctx, ::autenticarPrueba)
         val sku = "TEST-" + System.currentTimeMillis().toString().takeLast(8)
         val barras = "78" + System.currentTimeMillis().toString().takeLast(11)
         val request = CatalogoProductoRequest(sku, barras, "Producto de prueba", "Pruebas", "ud",
@@ -38,7 +38,7 @@ class CatalogoAdminInstrumentadoTest {
         repo.guardarProducto(request.copy(nombre = "Producto actualizado", minimo = 7), esNuevo = false)
         repo.cambiarEstadoProducto(sku, activo = false)
         repo.logout()
-        val reabierto = LocalInventarioGateway(ctx)
+        val reabierto = LocalInventarioGateway(ctx, ::autenticarPrueba)
         reabierto.login("admin", "demo123")
         val registros = reabierto.datos.value.snapshot.existencias.filter { it.producto.sku == sku }
         assertEquals(2, registros.size)

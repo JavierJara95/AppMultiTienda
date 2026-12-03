@@ -10,7 +10,9 @@ android {
         version = release(37)
     }
 
+    val apiUrl = providers.gradleProperty("MULTITIENDA_API_URL").orElse("http://10.0.2.2:8080/").get()
     defaultConfig {
+        buildConfigField("String", "API_URL", "\"$apiUrl\"")
         applicationId = "com.duoc.appmultitienda"
         minSdk = 24
         targetSdk = 37
@@ -40,6 +42,8 @@ android {
 }
 
 dependencies {
+    implementation("com.squareup.retrofit2:retrofit:2.11.0")
+    implementation("com.squareup.retrofit2:converter-gson:2.11.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     implementation("androidx.navigation:navigation-compose:2.9.5")
     implementation("androidx.compose.material3:material3-window-size-class")

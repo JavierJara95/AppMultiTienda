@@ -17,7 +17,7 @@ import kotlinx.coroutines.sync.withLock
  * Adaptador local del flujo completo v1.0.1: misma interfaz, SIN HTTP.
  * Comparte la base existente de Gestión para saldos, eventos, conteos y solicitudes.
  */
-class LocalInventarioGateway(context: Context) : InventarioGateway {
+class LocalInventarioGateway(context: Context, private val autenticar: suspend (String,String) -> Usuario = CuentasRemotas::entrar) : InventarioGateway {
     private val dao = GestionLocalDatabase.obtener(context).estadoLocalDao()
     private val gson = Gson()
     private val mutex = Mutex()
@@ -80,20 +80,15 @@ class LocalInventarioGateway(context: Context) : InventarioGateway {
     }
 
     override suspend fun login(usuario: String, clave: String) = mutex.withLock {
-        val cuenta = when (usuario.trim().lowercase()) {
-            "op.alameda" -> Usuario("OPR-017", "Operador", "OPERADOR", listOf("SUC-01"))
-            "enc.alameda" -> Usuario("ENC-004", "Encargado", "ENCARGADO", listOf("SUC-01"))
-            "gerencia" -> Usuario("GER-001", "Gerencia", "GERENCIA", listOf("SUC-01", "SUC-02", "SUC-03"))
-            "admin" -> Usuario("ADM-001", "Admin", "ADMIN", listOf("SUC-01", "SUC-02", "SUC-03"))
-            else -> null
-        }
-        if (clave != "demo123" || cuenta == null) fallo("Usuario o contraseña incorrectos.", "ACCESO")
+        val cuenta = try { autenticar(usuario, clave) }
+        catch(e: retrofit2.HttpException) { fallo(if(e.code()==401) "Credenciales incorrectas." else "Servicio no disponible.", "ACCESO") }
+        catch(e: java.io.IOException) { fallo("Sin conexión al servicio de usuarios.", "RED") }
         val s = estadoGuardado()
         val elegida = preferencias.leer("tienda:${cuenta.id}")?.takeIf { id -> s.sucursales.any { it.id == id && it.activa && id in cuenta.tiendas } }
         _datos.value = Datos(usuario = cuenta, snapshot = visible(s, cuenta), tiendaId = elegida)
     }
 
-    override suspend fun logout() = mutex.withLock { _datos.value = Datos() }
+    override suspend fun logout() = mutex.withLock { CuentasRemotas.salir(); _datos.value = Datos() }
 
     override suspend fun refrescar() = mutex.withLock {
         val d = _datos.value
@@ -129,6 +124,7 @@ class LocalInventarioGateway(context: Context) : InventarioGateway {
 
     override suspend fun movimiento(request: MovimientoRequest): Movimiento = mutex.withLock {
         val u = exige("OPERADOR", "ENCARGADO")
+        if ("movimiento" !in u.permisos) fallo("Privilegio no asignado.", "ROL")
         val firma = gson.toJson(request.copy(idempotencyKey = ""))
         (idempotente(request.idempotencyKey, firma, Movimiento::class.java) as Movimiento?)?.let { return@withLock it }
         val s = estadoGuardado(); checkTienda(visible(s, u), request.tiendaId)
@@ -151,6 +147,7 @@ class LocalInventarioGateway(context: Context) : InventarioGateway {
 
     override suspend fun contar(request: ConteoRequest): Conteo = mutex.withLock {
         val u = exige("OPERADOR", "ENCARGADO")
+        if ("conteo" !in u.permisos) fallo("Privilegio no asignado.", "ROL")
         val firma = gson.toJson(request.copy(idempotencyKey = ""))
         (idempotente(request.idempotencyKey, firma, Conteo::class.java) as Conteo?)?.let { return@withLock it }
         val s = estadoGuardado(); checkTienda(visible(s, u), request.tiendaId)
@@ -168,6 +165,7 @@ class LocalInventarioGateway(context: Context) : InventarioGateway {
 
     override suspend fun resolver(id: String, request: ResolverRequest): Resolucion = mutex.withLock {
         val u = exige("ENCARGADO")
+        if ("resolver" !in u.permisos) fallo("Privilegio no asignado.", "ROL")
         val firma = id + ":" + gson.toJson(request.copy(idempotencyKey = ""))
         (idempotente(request.idempotencyKey, firma, Resolucion::class.java) as Resolucion?)?.let { return@withLock it }
         val s = estadoGuardado()
@@ -195,6 +193,7 @@ class LocalInventarioGateway(context: Context) : InventarioGateway {
 
     override suspend fun reponer(request: ReposicionRequest): Reposicion = mutex.withLock {
         val u = exige("ENCARGADO")
+        if ("reposicion" !in u.permisos) fallo("Privilegio no asignado.", "ROL")
         val firma = gson.toJson(request.copy(idempotencyKey = ""))
         (idempotente(request.idempotencyKey, firma, Reposicion::class.java) as Reposicion?)?.let { return@withLock it }
         val s = estadoGuardado();checkTienda(visible(s,u),request.tiendaId)
@@ -213,6 +212,7 @@ class LocalInventarioGateway(context: Context) : InventarioGateway {
 
     override suspend fun cambiarSucursal(id: String, request: EstadoTiendaRequest): Sucursal = mutex.withLock {
         val u = exige("ADMIN")
+        if ("sucursales" !in u.permisos) fallo("Privilegio no asignado.", "ROL")
         val firma = id + ":" + request.activa
         (idempotente(request.idempotencyKey, firma, Sucursal::class.java) as Sucursal?)?.let { return@withLock it }
         val s = estadoGuardado();val previo = s.sucursales.firstOrNull { it.id == id } ?: fallo("Sucursal inexistente.","TIENDA")
@@ -228,6 +228,7 @@ class LocalInventarioGateway(context: Context) : InventarioGateway {
     /** Nuevo catálogo editable, persistido en la misma tabla Room de snapshot. */
     override suspend fun guardarProducto(request: CatalogoProductoRequest, esNuevo: Boolean): Producto = mutex.withLock {
         val u = exige("ADMIN")
+        if ("catalogo" !in u.permisos) fallo("Privilegio no asignado.", "ROL")
         val sku = request.sku.trim().uppercase()
         val barras = request.codigoBarras.trim()
         val nombre = request.nombre.trim()
@@ -267,6 +268,7 @@ class LocalInventarioGateway(context: Context) : InventarioGateway {
 
     override suspend fun cambiarEstadoProducto(sku: String, activo: Boolean): Producto = mutex.withLock {
         val u = exige("ADMIN")
+        if ("catalogo" !in u.permisos) fallo("Privilegio no asignado.", "ROL")
         val s = estadoGuardado()
         val existentes = s.existencias.filter { it.producto.sku == sku }
         if (existentes.isEmpty()) fallo("Producto no encontrado.", "PRODUCTO")

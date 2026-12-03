@@ -31,7 +31,6 @@ fun LogoMarca() {
 @Composable
 fun LoginScreen(s: AccesoUi, onEditar: (String?, String?, Boolean?) -> Unit, onLogin: () -> Unit) {
     var visible by rememberSaveable { mutableStateOf(false) }
-    var demoMenu by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
     FondoMarino(Modifier.fillMaxSize()) {
         Column(
@@ -170,72 +169,6 @@ fun LoginScreen(s: AccesoUi, onEditar: (String?, String?, Boolean?) -> Unit, onL
                 busy = s.ocupado,
                 onClick = onLogin,
             )
-            Box(Modifier.fillMaxWidth()) {
-                Surface(
-                    onClick = { demoMenu = true },
-                    enabled = !s.ocupado,
-                    color = Color(0xFF0A3349),
-                    shape = RoundedCornerShape(17.dp),
-                    border = BorderStroke(1.dp, Color(0xFF1B4D64)),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Icon(Icons.Default.Storefront, null, tint = Celeste)
-                        Column(
-                            Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Text(
-                                "Cuenta de demostración",
-                                color = Color.White,
-                                style = MaterialTheme.typography.labelLarge,
-                            )
-                            Text(
-                                "OPR-017 · Operador",
-                                color = Color(0xFFC4DCEB),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                            Text(
-                                "Acceso ficticio para esta propuesta.",
-                                color = Color(0xFF9FC1D4),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-                        Icon(
-                            Icons.Default.ExpandMore,
-                            "Elegir cuenta de prueba",
-                            tint = Color(0xFFBBD0DF),
-                        )
-                    }
-                }
-                DropdownMenu(demoMenu, onDismissRequest = { demoMenu = false }) {
-                    listOf(
-                            "op.alameda" to "OPR-017 · Operador",
-                            "enc.alameda" to "ENC-004 · Encargado",
-                            "gerencia" to "GER-001 · Gerencia (informes)",
-                            "admin" to "ADM-001 · Admin (gestión)",
-                        )
-                        .forEach { (cuenta, etiqueta) ->
-                            DropdownMenuItem(
-                                text = { Text(etiqueta) },
-                                onClick = {
-                                    demoMenu = false
-                                    onEditar(cuenta, "demo123", null)
-                                },
-                            )
-                        }
-                    Text(
-                        "Contraseña de prueba: demo123",
-                        modifier = Modifier.padding(12.dp),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Muted,
-                    )
-                }
-            }
             Text(
                 "¿Necesitas acceso? Contacta a tu administrador.",
                 color = Color(0xFF9FBDCF),
