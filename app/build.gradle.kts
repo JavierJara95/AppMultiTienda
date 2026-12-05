@@ -41,6 +41,8 @@ android {
 }
 
 dependencies {
+    implementation("androidx.datastore:datastore-preferences:1.1.7")
+    testImplementation("io.mockk:mockk:1.13.13")
     implementation("com.squareup.retrofit2:retrofit:2.11.0")
     implementation("com.squareup.retrofit2:converter-gson:2.11.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")

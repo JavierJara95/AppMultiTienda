@@ -19,17 +19,20 @@ Aplicación Android de inventario por sucursal. Kotlin y Jetpack Compose muestra
 | Tabla | Contenido |
 |---|---|
 | cuentas | Usuarios, hash de contraseña, roles, privilegios y estado de la cuenta |
+| sesiones | Huella SHA-256 del token, cuenta y vencimiento |
 | inventario_estado | Un documento JSON de inventario compartido, con sucursales, existencias por producto, movimientos, conteos, reposiciones e historial |
 | inventario_recibos | Resultado de operaciones por usuario y clave de idempotencia, para que un reintento no duplique el movimiento |
 | inventario_preferencias | Sucursal elegida, filtros y borradores por usuario |
 
-El servidor obtiene la identidad de Spring Security, comprueba rol, permiso, sucursal y versión del saldo. Ejecuta cada operación en una transacción con bloqueo de la fila compartida. Esta decisión conserva el modelo anterior del proyecto y serializa las escrituras de inventario. Los reportes se calculan a partir de esos datos. El cliente mantiene el resultado de la consulta en memoria. La opción «recordar usuario» guarda únicamente el nombre en las preferencias del dispositivo, sin contraseña. La app requiere conexión para iniciar sesión y confirmar operaciones.
+El servidor obtiene la identidad de Spring Security, comprueba rol, permiso, sucursal y versión del saldo. Ejecuta cada operación en una transacción con bloqueo de la fila compartida. Esta decisión conserva el modelo anterior del proyecto y serializa las escrituras de inventario. Los reportes se calculan a partir de esos datos. El cliente mantiene el resultado de la consulta en memoria. Al marcar «Mantener sesión en este dispositivo», Android cifra el token con AES-GCM y una clave de Android Keystore y lo guarda en Preferences DataStore. Guarda por separado el nombre recordado. El token guardado se asocia a la URL del backend. La app requiere conexión para iniciar sesión y confirmar operaciones.
 
 ## Rutas del servicio
 
 | Método | Ruta | Acción |
 |---|---|---|
-| GET | /api/sesion | Validar credenciales HTTP Basic y consultar el perfil |
+| POST | /api/sesion/token | Autenticar con HTTP Basic y emitir un token opaco aleatorio de 8 horas |
+| GET | /api/sesion | Validar la sesión y consultar el perfil actual |
+| DELETE | /api/sesion/token | Revocar el token Bearer presentado |
 | GET, POST | /api/usuarios | Listar o crear cuentas |
 | GET | /api/usuarios/roles | Consultar los privilegios por rol |
 | PUT, DELETE | /api/usuarios/{nombre} | Editar, desactivar, reactivar o eliminar una cuenta |
@@ -68,3 +71,12 @@ Para el celular compila e instala con la URL HTTPS de Render. Los dos servicios 
 **Prueba funcional.** Inicia sesión con una cuenta que tenga el privilegio de movimiento. Registra la entrada de dos unidades. Desde una segunda sesión consulta el mismo SKU y sucursal, actualiza y verifica el saldo y el historial. Con una cuenta sin ese privilegio verifica que no pueda registrar la entrada.
 
 **Pruebas automatizadas.** Desde `servicio`, ejecuta `mvn verify`. Desde la raíz, ejecuta `.\gradlew.bat testDebugUnitTest`. Las pruebas instrumentadas que hacen escrituras requieren un backend de pruebas aislado, con cuentas admin, op.alameda, enc.alameda y gerencia con los permisos correspondientes, y el catálogo inicial. Pasa al runner los argumentos `backendPruebas` (misma URL de la compilación de pruebas) y `clavePrueba` de esas cuentas. Las pruebas de servidor usan H2 exclusivamente en el ámbito de test. El servicio desplegado requiere PostgreSQL.
+
+## Demostrar la persistencia de sesión
+
+1. Inicia sesión con «Mantener sesión en este dispositivo» marcado. Android usa usuario y clave en la petición inicial por HTTPS. Las siguientes peticiones de Retrofit llevan el encabezado `Authorization: Bearer <token>`.
+2. Fuerza la detención de la app sin borrar datos. Ábrela con conexión. El ViewModel solicita restaurar la sesión, el repositorio lee el token cifrado y consulta el perfil y el inventario en el backend.
+3. Pulsa «Cerrar sesión» con conexión. La app borra la copia del dispositivo y el servicio revoca el token en PostgreSQL. Al abrir de nuevo, aparece el login. Sin conexión, el cierre elimina la copia local y el token del servidor expira al cumplirse las ocho horas.
+4. Repite el ingreso con la casilla desmarcada. La sesión se mantiene solo en memoria mientras vive el proceso.
+
+Archivos para la defensa: `Tokens.java` emite, verifica y revoca; `FiltroToken.java` autentica las peticiones; `CuentasApi.kt` obtiene y envía el token; `TokenDataStore.kt` cifra y persiste; `InventarioRemoto.kt` restaura el inventario con la sesión válida; `SesionViewModel.kt` coordina la interfaz. Las cuentas y permisos se consultan en la base al validar el token. Los clientes anteriores siguen pudiendo usar HTTP Basic.

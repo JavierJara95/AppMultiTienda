@@ -27,8 +27,9 @@ public class UsuariosApp {
     record Alta(String nombre,String clave,String rol,Set<String> permisos) {}
     record Cuenta(String id,String nombre,String rol,List<String> tiendas,Set<String> permisos) {}
 
-    @Bean SecurityFilterChain seguridad(HttpSecurity http) throws Exception {
+    @Bean SecurityFilterChain seguridad(HttpSecurity http, Tokens tokens) throws Exception {
         return http.csrf(c -> c.disable()).sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .addFilterBefore(new FiltroToken(tokens), org.springframework.security.web.authentication.www.BasicAuthenticationFilter.class)
             .authorizeHttpRequests(a -> a.requestMatchers("/api/usuarios/**").hasAuthority("usuarios")
             .anyRequest().authenticated()).httpBasic(b -> {}).build();
     }
@@ -98,6 +99,7 @@ public class UsuariosApp {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         verificarCambio(actor.getName(), nombre, acceso.activa() && acceso.rol().equals("ADMIN")
             && acceso.permisos().contains("usuarios"));
+        if (!acceso.activa()) db.update("delete from sesiones where nombre=?", nombre);
         db.update("update cuentas set rol=?, permisos=?, activa=? where nombre=?", acceso.rol(),
             String.join(",", acceso.permisos()), acceso.activa(), nombre);
     }

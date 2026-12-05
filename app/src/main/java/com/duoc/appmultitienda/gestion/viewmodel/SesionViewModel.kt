@@ -20,13 +20,22 @@ data class AccesoUi(
 
 class SesionViewModel(private val repo: InventarioGateway) : ViewModel() {
     val datos = repo.datos
-    private val _acceso = MutableStateFlow(AccesoUi())
+    private val _acceso = MutableStateFlow(AccesoUi(ocupado = true))
     val acceso = _acceso.asStateFlow()
 
     init {
         viewModelScope.launch {
-            repo.preferencias.leer("usuario-recordado")?.let { nombre ->
-                _acceso.update { it.copy(usuario = nombre) }
+            try {
+                repo.preferencias.leer("usuario-recordado")?.let { nombre ->
+                    _acceso.update { it.copy(usuario = nombre) }
+                }
+                repo.restaurar()
+            } catch (e: FalloDatos) {
+                _acceso.update { it.copy(mensaje = e.message) }
+            } catch (_: java.io.IOException) {
+                _acceso.update { it.copy(mensaje = "No se pudo leer la sesión guardada.") }
+            } finally {
+                _acceso.update { it.copy(ocupado = false) }
             }
         }
     }
@@ -55,10 +64,14 @@ class SesionViewModel(private val repo: InventarioGateway) : ViewModel() {
             try {
                 // Animación de acceso: 3000 ms. No se cambian las credenciales ni permisos.
                 delay(3_000L)
-                repo.login(a.usuario, a.clave)
+                repo.login(a.usuario, a.clave, a.recordar)
                 if (a.recordar) repo.preferencias.escribir("usuario-recordado", a.usuario.trim())
                 else repo.preferencias.borrar("usuario-recordado")
                 _acceso.update { it.copy(clave = "") }
+            } catch (_: java.io.IOException) {
+                _acceso.update { it.copy(mensaje = "No se pudo guardar la sesión.") }
+            } catch (_: java.security.GeneralSecurityException) {
+                _acceso.update { it.copy(mensaje = "No se pudo proteger la sesión.") }
             } catch (e: FalloDatos) {
                 _acceso.update { it.copy(mensaje = e.message) }
             } finally {
@@ -84,7 +97,11 @@ class SesionViewModel(private val repo: InventarioGateway) : ViewModel() {
 
     fun logout() =
         viewModelScope.launch {
-            repo.logout()
-            _acceso.update { it.copy(clave = "", mensaje = null) }
+            try {
+                repo.logout()
+                _acceso.update { it.copy(clave = "", mensaje = null) }
+            } catch (_: java.io.IOException) {
+                _acceso.update { it.copy(clave = "", mensaje = "No se pudo borrar la sesión del dispositivo.") }
+            }
         }
 }

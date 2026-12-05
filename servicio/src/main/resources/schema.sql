@@ -16,3 +16,10 @@ CREATE TABLE IF NOT EXISTS inventario_preferencias (
     actor VARCHAR(40) REFERENCES cuentas(nombre) ON DELETE CASCADE, clave VARCHAR(250),
     valor TEXT NOT NULL, PRIMARY KEY(actor,clave)
 );
+
+CREATE TABLE IF NOT EXISTS sesiones (
+    huella CHAR(64) PRIMARY KEY,
+    nombre VARCHAR(40) NOT NULL REFERENCES cuentas(nombre) ON DELETE CASCADE,
+    vence TIMESTAMP WITH TIME ZONE NOT NULL
+);
+CREATE INDEX IF NOT EXISTS sesiones_vencimiento ON sesiones(vence);

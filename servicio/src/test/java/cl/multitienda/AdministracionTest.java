@@ -12,6 +12,7 @@ class AdministracionTest {
     @BeforeEach void crearBase() {
         var db = new JdbcTemplate(new DriverManagerDataSource("jdbc:h2:mem:" + java.util.UUID.randomUUID() + ";DB_CLOSE_DELAY=-1"));
         db.execute("create table cuentas(nombre varchar primary key, hash varchar, rol varchar, permisos varchar, activa boolean default true not null)");
+        db.execute("create table sesiones(nombre varchar)");
         app = new UsuariosApp(db);
         app.guardar(new UsuariosApp.Alta("admin","ClavePrueba1","ADMIN",Set.of("usuarios")));
     }

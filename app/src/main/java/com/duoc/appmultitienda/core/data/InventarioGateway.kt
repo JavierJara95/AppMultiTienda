@@ -7,7 +7,9 @@ interface InventarioGateway {
     val preferencias: Preferencias
     val datos: StateFlow<Datos>
 
-    suspend fun login(usuario: String, clave: String)
+    suspend fun restaurar()
+
+    suspend fun login(usuario: String, clave: String, recordar: Boolean = false)
 
     suspend fun logout()
 

@@ -11,6 +11,7 @@ import retrofit2.HttpException
 import java.io.IOException
 
 class InventarioRemoto(context: Context) : InventarioGateway {
+    private val tokens = TokenDataStore(context)
     private val api = CuentasRemotas.inventario
     private val estado = MutableStateFlow(Datos())
     override val datos = estado.asStateFlow()
@@ -49,22 +50,61 @@ class InventarioRemoto(context: Context) : InventarioGateway {
         }
     }
 
-    override suspend fun login(usuario: String, clave: String) = mutex.withLock {
+    private suspend fun datosCuenta(): Datos {
+        val cuenta = llamada { CuentasRemotas.vigente() }
+        val inventario = llamada { api.leer() }
+        ajustes.clear()
+        ajustes.putAll(llamada { api.preferencias() })
+        val elegida = ajustes["tienda:${cuenta.id}"]?.takeIf { id ->
+            inventario.sucursales.any { it.id == id && it.activa && it.permitida }
+        }
+        return Datos(usuario = cuenta, snapshot = inventario, tiendaId = elegida)
+    }
+
+    private fun limpiarMemoria() {
+        CuentasRemotas.salir()
+        ajustes.clear()
+        estado.value = Datos()
+    }
+
+    override suspend fun restaurar() = mutex.withLock {
+        val token = tokens.leer() ?: return@withLock
+        CuentasRemotas.usar(token)
         try {
-            val cuenta = llamada { CuentasRemotas.entrar(usuario, clave) }
-            val inventario = llamada { api.leer() }
-            ajustes.clear()
-            ajustes.putAll(llamada { api.preferencias() })
-            val elegida = ajustes["tienda:${cuenta.id}"]?.takeIf { id ->
-                inventario.sucursales.any { it.id == id && it.activa && it.permitida }
-            }
-            estado.value = Datos(usuario=cuenta, snapshot=inventario, tiendaId=elegida)
-        } catch (e: Exception) {
-            CuentasRemotas.salir(); ajustes.clear(); estado.value = Datos(); throw e
+            estado.value = datosCuenta()
+        } catch (e: FalloDatos) {
+            limpiarMemoria()
+            if (e.status == 401) tokens.borrar()
+            throw e
         }
     }
+
+    override suspend fun login(usuario: String, clave: String, recordar: Boolean) = mutex.withLock {
+        try {
+            val token = llamada { CuentasRemotas.entrar(usuario, clave) }
+            val datosNuevos = datosCuenta()
+            if (recordar) tokens.guardar(token) else tokens.borrar()
+            estado.value = datosNuevos
+        } catch (e: Exception) {
+            limpiarMemoria()
+            throw e
+        }
+    }
+
     override suspend fun logout() = mutex.withLock {
-        CuentasRemotas.salir(); ajustes.clear(); estado.value = Datos()
+        try {
+            tokens.borrar()
+        } finally {
+            try {
+                CuentasRemotas.revocar()
+            } catch (_: IOException) {
+                // Sin red, la copia remota caduca en su plazo original.
+            } catch (_: HttpException) {
+                // La sesión puede haber caducado antes del cierre.
+            } finally {
+                limpiarMemoria()
+            }
+        }
     }
     override suspend fun refrescar() = mutex.withLock {
         if (estado.value.usuario != null) estado.value = estado.value.copy(snapshot=llamada { api.leer() })

@@ -9,7 +9,10 @@ import retrofit2.http.*
 
 data class Alta(val nombre: String, val clave: String, val rol: String, val permisos: Set<String>)
 data class CuentaResumen(val nombre: String, val rol: String, val permisos: Set<String>, val activa: Boolean)
+data class TokenRespuesta(val token: String)
 interface CuentasApi {
+    @POST("api/sesion/token") suspend fun emitir(@Header("Authorization") credenciales: String): TokenRespuesta
+    @DELETE("api/sesion/token") suspend fun revocar(@Header("Authorization") acceso: String)
     @GET("api/usuarios") suspend fun listar(@Header("Authorization") acceso: String): List<CuentaResumen>
     @PUT("api/usuarios/{nombre}") suspend fun editar(@Header("Authorization") acceso: String, @Path("nombre") nombre: String, @Body cuenta: CuentaResumen)
     @DELETE("api/usuarios/{nombre}") suspend fun eliminar(@Header("Authorization") acceso: String, @Path("nombre") nombre: String)
@@ -28,10 +31,12 @@ object CuentasRemotas {
         Retrofit.Builder().baseUrl(BuildConfig.API_URL).client(cliente)
             .addConverterFactory(GsonConverterFactory.create()).build().create(InventarioApi::class.java)
     }
-    suspend fun entrar(nombre: String, clave: String): Usuario {
+    suspend fun entrar(nombre: String, clave: String): String {
         val credencial = Credentials.basic(nombre.trim().lowercase(), clave, Charsets.UTF_8)
-        return api.sesion(credencial).also { acceso = credencial }
+        return api.emitir(credencial).token.also { usar(it) }
     }
+    fun usar(token: String) { acceso = "Bearer $token" }
+    suspend fun revocar() = api.revocar(acceso)
     suspend fun listar() = api.listar(acceso)
     suspend fun editar(cuenta: CuentaResumen) = api.editar(acceso, cuenta.nombre, cuenta)
     suspend fun eliminar(nombre: String) = api.eliminar(acceso, nombre)

@@ -157,7 +157,7 @@ fun LoginScreen(s: AccesoUi, onEditar: (String?, String?, Boolean?) -> Unit, onL
                         ),
                 )
                 Text(
-                    "Recordar usuario en este dispositivo",
+                    "Mantener sesión en este dispositivo",
                     color = Color(0xFFBBD0DF),
                     style = MaterialTheme.typography.bodySmall,
                 )
