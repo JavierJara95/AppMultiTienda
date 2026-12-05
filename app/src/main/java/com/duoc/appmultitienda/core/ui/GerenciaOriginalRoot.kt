@@ -8,7 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.LockOutline
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -69,7 +69,7 @@ fun GerenciaOriginalRoot(repo: InventarioGateway, sesion: SesionViewModel) {
                     )
                     IconButton(onClick = { mostrarCambioClave = true }) {
                         Icon(
-                            imageVector = Icons.Default.LockOutline,
+                            imageVector = Icons.Default.Lock,
                             contentDescription = "Cambiar mi contraseña",
                             tint = androidx.compose.ui.graphics.Color.White
                         )
