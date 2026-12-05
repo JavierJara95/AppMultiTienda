@@ -1,9 +1,15 @@
 package com.duoc.appmultitienda.core.ui
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LockOutline
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.duoc.appmultitienda.core.data.InventarioGateway
@@ -16,10 +22,6 @@ import com.duoc.appmultitienda.gestion.viewmodel.SesionViewModel
 import com.duoc.appmultitienda.vmFactory
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.runtime.collectAsState
-
 
 /** Solo Gerencia original: recibir, consultar y exportar CSV y PDF. */
 private class ReportesLocales(private val repo: InventarioGateway) : ReportesSucursalesRepository {
@@ -40,98 +42,69 @@ private class ReportesLocales(private val repo: InventarioGateway) : ReportesSuc
 }
 
 @Composable
-fun GerenciaOriginalRoot(
-    repo: InventarioGateway,
-    sesion: SesionViewModel
-) {
-    val adapter = remember(repo) {
-        ReportesLocales(repo)
-    }
-
+fun GerenciaOriginalRoot(repo: InventarioGateway, sesion: SesionViewModel) {
+    val adapter = remember(repo) { ReportesLocales(repo) }
     val vm: ReportesSucursalesViewModel = viewModel(
         key = "gerencia-informes-original",
-        factory = vmFactory {
-            ReportesSucursalesViewModel(adapter)
-        }
-
+        factory = vmFactory { ReportesSucursalesViewModel(adapter) }
     )
-
-    val datosActuales = repo.datos.collectAsState().value
-
-    val contexto =
-        androidx.compose.ui.platform.LocalContext.current
-
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = Marino
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .safeDrawingPadding()
-        ) {
-
-            // ENCABEZADO
+    val contexto = androidx.compose.ui.platform.LocalContext.current
+    val datosActuales by repo.datos.collectAsState()
+    var mostrarCambioClave by remember { mutableStateOf(false) }
+    Surface(modifier = Modifier.fillMaxSize(), color = Marino) {
+        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             Surface(color = Marino) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            horizontal = 16.dp,
-                            vertical = 8.dp
-                        ),
-                    horizontalArrangement =
-                        Arrangement.SpaceBetween,
-                    verticalAlignment =
-                        Alignment.CenterVertically
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-
                     Text(
-                        text = "Gerencia · Informes",
+                        "Gerencia · Informes",
                         modifier = Modifier.weight(1f),
-                        style =
-                            MaterialTheme.typography.titleLarge,
-                        color =
-                            androidx.compose.ui.graphics.Color.White,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = androidx.compose.ui.graphics.Color.White,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
                     )
-
-                    TextButton(
-                        onClick = sesion::logout
-                    ) {
-                        Text(
-                            text = "Cerrar sesión",
-                            color =
-                                androidx.compose.ui.graphics.Color.White
+                    IconButton(onClick = { mostrarCambioClave = true }) {
+                        Icon(
+                            imageVector = Icons.Default.LockOutline,
+                            contentDescription = "Cambiar mi contraseña",
+                            tint = androidx.compose.ui.graphics.Color.White
                         )
+                    }
+                    TextButton(onClick = sesion::logout) {
+                        Text("Salir", color = androidx.compose.ui.graphics.Color.White)
                     }
                 }
             }
-
-            // TARJETA DE API EXTERNA
             ClimaExternoCard()
-
-            // REPORTES DE INVENTARIO
-
             if ("reportes" in datosActuales.usuario?.permisos.orEmpty()) {
-                Box(
-                    modifier = Modifier.weight(1f)
-                ) {
-                    ReportesSoloEntry(vm)
-                }
+                Box(Modifier.weight(1f)) { ReportesSoloEntry(vm) }
             } else {
-                TextButton(
-                    onClick = {
-                        contexto.avisarPermisoDenegado()
-                    }
-                ) {
+                TextButton(onClick = { contexto.avisarPermisoDenegado() }) {
                     Text("Consultar informes")
                 }
             }
-
+        }
     }
+    if (mostrarCambioClave) {
+        AlertDialog(
+            onDismissRequest = { mostrarCambioClave = false },
+            title = { Text("Contraseña de Gerencia") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    CambiarClaveCard(alCompletar = {
+                        mostrarCambioClave = false
+                        sesion.logout()
+                    })
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { mostrarCambioClave = false }) { Text("Cerrar") }
+            }
+        )
     }
 }
-
-

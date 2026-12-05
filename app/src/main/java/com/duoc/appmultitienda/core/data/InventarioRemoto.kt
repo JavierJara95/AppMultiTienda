@@ -1,6 +1,7 @@
 package com.duoc.appmultitienda.core.data
 
 import android.content.Context
+import android.util.Log
 import com.duoc.appmultitienda.core.model.*
 import com.google.gson.Gson
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,7 +23,22 @@ class InventarioRemoto(context: Context) : InventarioGateway {
 
     private suspend fun <T> llamada(esCambio: Boolean = false, peticion: suspend () -> T): T =
         try { peticion() }
-        catch (e: IOException) { throw FalloDatos("Sin conexión al servicio.", "RED", incierto = esCambio) }
+        catch (e: IOException) {
+            // No mostrar tokens ni contraseñas. La causa técnica queda disponible en Logcat.
+            Log.w("MultiTiendaRed", "Error al comunicarse con el backend remoto", e)
+            val mensaje = when (e) {
+                is java.net.UnknownHostException ->
+                    "No se encuentra el servidor. Comprueba Internet y la URL de Render."
+                is java.net.SocketTimeoutException ->
+                    "El servidor tardó demasiado en responder. Comprueba si Render está iniciándose."
+                is java.net.ConnectException ->
+                    "No se pudo establecer conexión con el servidor. Revisa su estado en Render."
+                is javax.net.ssl.SSLException ->
+                    "No se pudo establecer una conexión HTTPS segura con el servidor."
+                else -> "Sin conexión al servicio. Revisa Internet y el estado de Render."
+            }
+            throw FalloDatos(mensaje, "RED", incierto = esCambio)
+        }
         catch (e: HttpException) {
             val detalle = runCatching { Gson().fromJson(e.response()?.errorBody()?.string(), ApiError::class.java) }.getOrNull()
             val mensaje = detalle?.mensaje ?: when(e.code()) {

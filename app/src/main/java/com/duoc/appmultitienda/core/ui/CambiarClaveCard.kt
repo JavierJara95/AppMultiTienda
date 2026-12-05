@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.duoc.appmultitienda.core.data.CuentasRemotas
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
@@ -22,20 +21,17 @@ fun CambiarClaveCard(alCompletar: () -> Unit) {
 
     Tarjeta {
         Text("Cambiar mi contraseña", style = MaterialTheme.typography.titleMedium)
-        OutlinedTextField(
-            claveActual, { claveActual = it }, modifier = Modifier.fillMaxWidth(),
-            label = { Text("Contraseña actual") }, enabled = !cargando,
-            visualTransformation = PasswordVisualTransformation(), singleLine = true
+        CampoContrasena(
+            valor = claveActual, onValor = { claveActual = it },
+            etiqueta = "Contraseña actual", habilitado = !cargando
         )
-        OutlinedTextField(
-            claveNueva, { claveNueva = it }, modifier = Modifier.fillMaxWidth(),
-            label = { Text("Contraseña nueva (mínimo 8 caracteres)") }, enabled = !cargando,
-            visualTransformation = PasswordVisualTransformation(), singleLine = true
+        CampoContrasena(
+            valor = claveNueva, onValor = { claveNueva = it },
+            etiqueta = "Contraseña nueva (mínimo 8 caracteres)", habilitado = !cargando
         )
-        OutlinedTextField(
-            confirmacion, { confirmacion = it }, modifier = Modifier.fillMaxWidth(),
-            label = { Text("Confirmar contraseña nueva") }, enabled = !cargando,
-            visualTransformation = PasswordVisualTransformation(), singleLine = true
+        CampoContrasena(
+            valor = confirmacion, onValor = { confirmacion = it },
+            etiqueta = "Confirmar contraseña nueva", habilitado = !cargando
         )
         mensaje.takeIf { it.isNotBlank() }?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Principal("Actualizar contraseña", enabled = !cargando, busy = cargando) {

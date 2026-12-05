@@ -525,7 +525,14 @@ private fun SesionActiva(
                                 gestion::cambiarSucursal,
                             )
                         }
-                        composable("administrar_usuarios") { if ("usuarios" in user.permisos) AdministrarUsuariosScreen() }
+                        composable("administrar_usuarios") {
+                            if (gerente && "usuarios" in user.permisos) {
+                                AdministrarUsuariosScreen(
+                                    usuarioActual = user.id,
+                                    onClavePropiaRestablecida = { sesion.logout() }
+                                )
+                            }
+                        }
                         composable("usuarios") { if ("usuarios" in user.permisos) UsuariosScreen() }
                         composable("perfil") {
                             Pagina {

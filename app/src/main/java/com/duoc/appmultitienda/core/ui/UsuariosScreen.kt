@@ -6,7 +6,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.duoc.appmultitienda.core.data.*
 import kotlinx.coroutines.launch
@@ -35,8 +34,10 @@ fun UsuariosScreen() {
     Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Crear usuario", style = MaterialTheme.typography.headlineSmall)
         OutlinedTextField(nombre,{ nombre=it }, enabled=!ocupado, label={Text("Usuario (minúsculas)")}, singleLine=true)
-        OutlinedTextField(clave,{ clave=it }, enabled=!ocupado, label={Text("Contraseña (mínimo 8 caracteres)")},
-            singleLine=true, visualTransformation=PasswordVisualTransformation())
+        CampoContrasena(
+            valor = clave, onValor = { clave = it },
+            etiqueta = "Contraseña (mínimo 8 caracteres)", habilitado = !ocupado
+        )
         opciones.keys.sorted().forEach { tipo ->
             Row { RadioButton(rol==tipo, { rol=tipo; permisos=emptySet() }, enabled=!ocupado); Text(tipo) }
         }

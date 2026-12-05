@@ -14,12 +14,19 @@ import kotlinx.coroutines.launch
 import retrofit2.HttpException
 
 @Composable
-fun AdministrarUsuariosScreen() {
+fun AdministrarUsuariosScreen(
+    usuarioActual: String,
+    onClavePropiaRestablecida: () -> Unit,
+) {
     val scope = rememberCoroutineScope()
     var filas by remember { mutableStateOf(emptyList<CuentaResumen>()) }
     var roles by remember { mutableStateOf(emptyMap<String,List<String>>()) }
     var edicion by remember { mutableStateOf<CuentaResumen?>(null) }
     var borrar by remember { mutableStateOf<CuentaResumen?>(null) }
+    var restablecer by remember { mutableStateOf<CuentaResumen?>(null) }
+    var nuevaClave by remember { mutableStateOf("") }
+    var confirmarClave by remember { mutableStateOf("") }
+    var errorClave by remember { mutableStateOf("") }
     var ocupado by remember { mutableStateOf(false) }
     var mensaje by remember { mutableStateOf("") }
     fun ejecutar(accion: suspend () -> Unit) {
@@ -58,6 +65,12 @@ fun AdministrarUsuariosScreen() {
                 Row {
                     TextButton({ edicion=cuenta }, enabled=!ocupado) { Text("Editar") }
                     TextButton({ borrar=cuenta }, enabled=!ocupado) { Text("Eliminar") }
+                    TextButton(onClick = {
+                        nuevaClave = ""
+                        confirmarClave = ""
+                        errorClave = ""
+                        restablecer = cuenta
+                    }, enabled = !ocupado) { Text("Cambiar clave") }
                 }
             }
         }
@@ -85,6 +98,75 @@ fun AdministrarUsuariosScreen() {
                 }
             },enabled=cuenta.permisos.isNotEmpty()){Text("Guardar")}},
             dismissButton={TextButton({edicion=null}){Text("Cancelar")}})
+    }
+    // Admin puede fijar una nueva clave sin conocer la anterior.
+    // La contraseña nunca se recibe del servidor ni se muestra al abrir el diálogo.
+    restablecer?.let { cuenta ->
+        AlertDialog(
+            onDismissRequest = { if (!ocupado) restablecer = null },
+            title = { Text("Contraseña de ${cuenta.nombre}") },
+            text = {
+                Column(
+                    Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("Se invalidarán las sesiones activas de esta cuenta.")
+                    CampoContrasena(
+                        valor = nuevaClave,
+                        onValor = { nuevaClave = it; errorClave = "" },
+                        etiqueta = "Nueva contraseña", habilitado = !ocupado
+                    )
+                    CampoContrasena(
+                        valor = confirmarClave,
+                        onValor = { confirmarClave = it; errorClave = "" },
+                        etiqueta = "Confirmar contraseña", habilitado = !ocupado
+                    )
+                    if (errorClave.isNotBlank()) {
+                        Text(errorClave, color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !ocupado, onClick = {
+                    errorClave = when {
+                        nuevaClave.isBlank() || nuevaClave.length < 8 ||
+                            nuevaClave.toByteArray(Charsets.UTF_8).size > 72 ->
+                            "La contraseña debe tener al menos 8 caracteres y máximo 72 bytes."
+                        nuevaClave != confirmarClave -> "Las contraseñas no coinciden."
+                        else -> ""
+                    }
+                    if (errorClave.isNotBlank()) return@TextButton
+                    ocupado = true
+                    scope.launch {
+                        try {
+                            CuentasRemotas.restablecerClave(cuenta.nombre, nuevaClave)
+                            nuevaClave = ""
+                            confirmarClave = ""
+                            restablecer = null
+                            if (cuenta.nombre == usuarioActual) {
+                                onClavePropiaRestablecida()
+                            } else {
+                                mensaje = "Contraseña actualizada para ${cuenta.nombre}. Sesiones cerradas."
+                            }
+                        } catch (e: HttpException) {
+                            errorClave = when (e.code()) {
+                                400 -> "Contraseña no válida."
+                                401, 403 -> "Sesión vencida o falta permiso de administrador."
+                                404 -> "Cuenta inexistente o falta desplegar el backend actualizado en Render."
+                                else -> "No se pudo actualizar la contraseña (HTTP ${e.code()})."
+                            }
+                        } catch (_: java.io.IOException) {
+                            errorClave = "Sin conexión. No se pudo confirmar el cambio."
+                        } finally {
+                            ocupado = false
+                        }
+                    }
+                }) { Text(if (ocupado) "Actualizando…" else "Guardar contraseña") }
+            },
+            dismissButton = {
+                TextButton(enabled = !ocupado, onClick = { restablecer = null }) { Text("Cancelar") }
+            }
+        )
     }
     borrar?.let { cuenta ->
         AlertDialog(onDismissRequest={borrar=null},title={Text("Eliminar usuario")},

@@ -75,6 +75,27 @@ public class UsuariosApp {
         db.update("delete from sesiones where nombre=?", actor.getName());
     }
 
+    /** Restablecimiento administrativo: verifica el rol real en BD y revoca todas las sesiones. */
+    record RestablecerClave(String nueva) {}
+
+    @PutMapping("/api/usuarios/{nombre}/clave")
+    @org.springframework.transaction.annotation.Transactional
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void restablecerClave(Principal actor, @PathVariable String nombre,
+                                  @RequestBody RestablecerClave solicitud) {
+        if (solicitud == null || solicitud.nueva() == null || solicitud.nueva().isBlank() ||
+            solicitud.nueva().length() < 8 ||
+            solicitud.nueva().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "La nueva contraseña debe tener entre 8 caracteres y 72 bytes");
+        // La capa HTTP exige además la autoridad 'usuarios'.
+        verificarCambio(actor.getName(), nombre, true);
+        int actualizadas = db.update("update cuentas set hash=? where nombre=?",
+            encoder.encode(solicitud.nueva()), nombre);
+        if (actualizadas != 1) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        db.update("delete from sesiones where nombre=?", nombre);
+    }
+
     @GetMapping("/api/usuarios/roles") Map<String,List<String>> roles() { return Permisos.POR_ROL; }
     @PostMapping("/api/usuarios") @ResponseStatus(HttpStatus.CREATED)
     void guardar(@RequestBody Alta a) {
