@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.runtime.collectAsState
 
 
 /** Solo Gerencia original: recibir, consultar y exportar CSV y PDF. */
@@ -52,7 +53,10 @@ fun GerenciaOriginalRoot(
         factory = vmFactory {
             ReportesSucursalesViewModel(adapter)
         }
+
     )
+
+    val datosActuales = repo.datos.collectAsState().value
 
     val contexto =
         androidx.compose.ui.platform.LocalContext.current
@@ -109,10 +113,8 @@ fun GerenciaOriginalRoot(
             ClimaExternoCard()
 
             // REPORTES DE INVENTARIO
-            if (
-                "reportes" in
-                repo.datos.value.usuario?.permisos.orEmpty()
-            ) {
+
+            if ("reportes" in datosActuales.usuario?.permisos.orEmpty()) {
                 Box(
                     modifier = Modifier.weight(1f)
                 ) {
@@ -127,7 +129,8 @@ fun GerenciaOriginalRoot(
                     Text("Consultar informes")
                 }
             }
-        }
+
+    }
     }
 }
 
