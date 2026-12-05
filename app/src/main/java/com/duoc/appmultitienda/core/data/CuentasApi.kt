@@ -10,7 +10,9 @@ import retrofit2.http.*
 data class Alta(val nombre: String, val clave: String, val rol: String, val permisos: Set<String>)
 data class CuentaResumen(val nombre: String, val rol: String, val permisos: Set<String>, val activa: Boolean)
 data class TokenRespuesta(val token: String)
+data class CambioClaveRequest(val actual: String, val nueva: String)
 interface CuentasApi {
+    @PUT("api/mi-cuenta/clave") suspend fun cambiarClave(@Header("Authorization") acceso: String, @Body datos: CambioClaveRequest)
     @POST("api/sesion/token") suspend fun emitir(@Header("Authorization") credenciales: String): TokenRespuesta
     @DELETE("api/sesion/token") suspend fun revocar(@Header("Authorization") acceso: String)
     @GET("api/usuarios") suspend fun listar(@Header("Authorization") acceso: String): List<CuentaResumen>
@@ -44,4 +46,5 @@ object CuentasRemotas {
     fun salir() { acceso = "" }
     suspend fun roles() = api.roles(acceso)
     suspend fun crear(alta: Alta) = api.crear(acceso, alta)
+    suspend fun cambiarMiClave(actual: String, nueva: String) = api.cambiarClave(acceso, CambioClaveRequest(actual, nueva))
 }

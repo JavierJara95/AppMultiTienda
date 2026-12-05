@@ -53,6 +53,28 @@ public class UsuariosApp {
             return new Cuenta(p.getName(),p.getName(),rol,tiendas,Set.of(rs.getString("permisos").split(",")));
         },p.getName());
     }
+    /** Cambio autenticado de clave: no permite alterar cuentas ajenas ni roles. */
+    record CambioClave(String actual, String nueva) {}
+
+    @PutMapping("/api/mi-cuenta/clave")
+    @org.springframework.transaction.annotation.Transactional
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void cambiarMiClave(Principal actor, @RequestBody CambioClave solicitud) {
+        if (solicitud == null || solicitud.actual() == null || solicitud.nueva() == null ||
+            solicitud.nueva().length() < 8 ||
+            solicitud.nueva().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La nueva clave requiere al menos 8 caracteres (máximo 72 bytes)");
+
+        String hash = db.query("select hash from cuentas where nombre=? and activa=true",
+            (rs, fila) -> rs.getString("hash"), actor.getName()).stream().findFirst()
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        if (!encoder.matches(solicitud.actual(), hash))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Contraseña actual incorrecta");
+        db.update("update cuentas set hash=? where nombre=?", encoder.encode(solicitud.nueva()), actor.getName());
+        // La próxima solicitud requiere iniciar sesión con la contraseña nueva.
+        db.update("delete from sesiones where nombre=?", actor.getName());
+    }
+
     @GetMapping("/api/usuarios/roles") Map<String,List<String>> roles() { return Permisos.POR_ROL; }
     @PostMapping("/api/usuarios") @ResponseStatus(HttpStatus.CREATED)
     void guardar(@RequestBody Alta a) {

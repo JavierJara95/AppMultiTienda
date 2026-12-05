@@ -537,8 +537,10 @@ private fun SesionActiva(
                                 }
                                 AvisoBox(
                                     "Demostración académica",
-                                    "Usuarios y datos ficticios. Inventario local y cuentas en el servicio de usuarios.",
+                                    "Datos académicos. Inventario y cuentas en el backend remoto; token local cifrado con DataStore.",
                                 )
+                                ClimaExternoCard()
+                                CambiarClaveCard(alCompletar = { sesion.logout() })
                                 if (!gerente) Secundario("Cambiar ubicación") { ir("ubicacion") }
                                 Principal("Cerrar sesión", enabled = !busy) { sesion.logout() }
                             }

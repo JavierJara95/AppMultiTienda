@@ -50,6 +50,7 @@ fun GerenciaOriginalRoot(repo: InventarioGateway, sesion: SesionViewModel) {
                 TextButton(onClick = sesion::logout) { Text("Cerrar sesión", color = androidx.compose.ui.graphics.Color.White) }
             }
         }
+        ClimaExternoCard()
         val contexto = androidx.compose.ui.platform.LocalContext.current
         if ("reportes" in repo.datos.value.usuario?.permisos.orEmpty()) {
             Box(Modifier.weight(1f)) { ReportesSoloEntry(vm) }
