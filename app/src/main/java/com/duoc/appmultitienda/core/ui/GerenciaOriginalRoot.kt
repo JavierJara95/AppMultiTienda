@@ -16,6 +16,9 @@ import com.duoc.appmultitienda.gestion.viewmodel.SesionViewModel
 import com.duoc.appmultitienda.vmFactory
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextOverflow
+
 
 /** Solo Gerencia original: recibir, consultar y exportar CSV y PDF. */
 private class ReportesLocales(private val repo: InventarioGateway) : ReportesSucursalesRepository {
@@ -36,26 +39,96 @@ private class ReportesLocales(private val repo: InventarioGateway) : ReportesSuc
 }
 
 @Composable
-fun GerenciaOriginalRoot(repo: InventarioGateway, sesion: SesionViewModel) {
-    val adapter = remember(repo) { ReportesLocales(repo) }
+fun GerenciaOriginalRoot(
+    repo: InventarioGateway,
+    sesion: SesionViewModel
+) {
+    val adapter = remember(repo) {
+        ReportesLocales(repo)
+    }
+
     val vm: ReportesSucursalesViewModel = viewModel(
         key = "gerencia-informes-original",
-        factory = vmFactory { ReportesSucursalesViewModel(adapter) }
-    )
-    Column(Modifier.fillMaxSize()) {
-        Surface(color = Marino) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Gerencia · Informes", style = MaterialTheme.typography.titleLarge, color = androidx.compose.ui.graphics.Color.White)
-                TextButton(onClick = sesion::logout) { Text("Cerrar sesión", color = androidx.compose.ui.graphics.Color.White) }
-            }
+        factory = vmFactory {
+            ReportesSucursalesViewModel(adapter)
         }
-        ClimaExternoCard()
-        val contexto = androidx.compose.ui.platform.LocalContext.current
-        if ("reportes" in repo.datos.value.usuario?.permisos.orEmpty()) {
-            Box(Modifier.weight(1f)) { ReportesSoloEntry(vm) }
-        } else {
-            TextButton(onClick = { contexto.avisarPermisoDenegado() }) { Text("Consultar informes") }
+    )
+
+    val contexto =
+        androidx.compose.ui.platform.LocalContext.current
+
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = Marino
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .safeDrawingPadding()
+        ) {
+
+            // ENCABEZADO
+            Surface(color = Marino) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            horizontal = 16.dp,
+                            vertical = 8.dp
+                        ),
+                    horizontalArrangement =
+                        Arrangement.SpaceBetween,
+                    verticalAlignment =
+                        Alignment.CenterVertically
+                ) {
+
+                    Text(
+                        text = "Gerencia · Informes",
+                        modifier = Modifier.weight(1f),
+                        style =
+                            MaterialTheme.typography.titleLarge,
+                        color =
+                            androidx.compose.ui.graphics.Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+
+                    TextButton(
+                        onClick = sesion::logout
+                    ) {
+                        Text(
+                            text = "Cerrar sesión",
+                            color =
+                                androidx.compose.ui.graphics.Color.White
+                        )
+                    }
+                }
+            }
+
+            // TARJETA DE API EXTERNA
+            ClimaExternoCard()
+
+            // REPORTES DE INVENTARIO
+            if (
+                "reportes" in
+                repo.datos.value.usuario?.permisos.orEmpty()
+            ) {
+                Box(
+                    modifier = Modifier.weight(1f)
+                ) {
+                    ReportesSoloEntry(vm)
+                }
+            } else {
+                TextButton(
+                    onClick = {
+                        contexto.avisarPermisoDenegado()
+                    }
+                ) {
+                    Text("Consultar informes")
+                }
+            }
         }
     }
 }
+
+
