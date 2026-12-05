@@ -27,7 +27,7 @@ interface InventarioGateway {
 
     suspend fun cambiarSucursal(id: String, request: EstadoTiendaRequest): Sucursal
 
-    /** Exclusivo de ADMIN. Se persiste en el Snapshot de Room existente. */
+    /** Exclusivo de ADMIN. Se persiste en el servicio de inventario. */
     suspend fun guardarProducto(request: CatalogoProductoRequest, esNuevo: Boolean): Producto
 
     suspend fun cambiarEstadoProducto(sku: String, activo: Boolean): Producto

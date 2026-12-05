@@ -1,14 +1,13 @@
 package com.duoc.appmultitienda
-import com.duoc.appmultitienda.core.model.Usuario
 
-internal suspend fun autenticarPrueba(usuario: String, clave: String): Usuario {
-        val cuenta = when (usuario.trim().lowercase()) {
-            "op.alameda" -> Usuario("OPR-017", "Operador", "OPERADOR", listOf("SUC-01"))
-            "enc.alameda" -> Usuario("ENC-004", "Encargado", "ENCARGADO", listOf("SUC-01"))
-            "gerencia" -> Usuario("GER-001", "Gerencia", "GERENCIA", listOf("SUC-01", "SUC-02", "SUC-03"))
-            "admin" -> Usuario("ADM-001", "Admin", "ADMIN", listOf("SUC-01", "SUC-02", "SUC-03"))
-            else -> null
-        }
-        if (clave != "demo123" || cuenta == null) error("Credencial de prueba inválida")
-    return cuenta.copy(permisos=setOf("catalogo","conteo","movimiento","resolver","reposicion","sucursales","reportes"))
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assume.assumeTrue
+import com.duoc.appmultitienda.BuildConfig
+
+/** Solo sobre una base dedicada y credenciales entregadas al runner. */
+internal fun clavePrueba(): String {
+    val args = InstrumentationRegistry.getArguments()
+    assumeTrue("Configura una base de pruebas y habilita la prueba remota",
+        args.getString("backendPruebas") == BuildConfig.API_URL && !BuildConfig.API_URL.contains("appmultitienda.onrender.com"))
+    return requireNotNull(args.getString("clavePrueba"))
 }

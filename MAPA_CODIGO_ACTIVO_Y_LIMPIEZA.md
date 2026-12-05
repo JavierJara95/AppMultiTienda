@@ -1,3 +1,5 @@
+> Documento histórico anterior a la migración a PostgreSQL. La arquitectura vigente está en el README.
+
 # MultiTienda — Limpieza de código antiguo (proyecto entregado)
 
 ## Objetivo y alcance

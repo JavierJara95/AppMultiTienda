@@ -4,8 +4,7 @@ services:
     ports:
       - "127.0.0.1:8080:8080"
     environment:
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Define ADMIN_PASSWORD en .env}
-    volumes:
-      - cuentas:/data
-volumes:
-  cuentas:
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Configura ADMIN_PASSWORD}
+      SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL:?Configura la URL JDBC externa de Render}
+      SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME:?Configura el usuario de PostgreSQL}
+      SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:?Configura la contraseña de PostgreSQL}

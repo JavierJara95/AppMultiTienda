@@ -1,31 +1,70 @@
-# MultiTienda · usuarios y privilegios
-Aplicación de inventario en Kotlin y Jetpack Compose. El inventario y los reportes usan Room en el dispositivo. Las cuentas se autentican por Retrofit contra un único servicio Spring Boot. Este guarda las cuentas en H2 de archivo con claves protegidas por BCrypt. Android conserva la credencial HTTP Basic solo en memoria durante la sesión. Utilizar HTTPS en la nube.
+# MultiTienda
 
-## Ejecutar en Windows
-1. Instalar Docker Desktop y abrirlo. Crear un archivo de texto llamado exactamente `.env` junto a compose.yaml. Escribir `ADMIN_PASSWORD=` seguido de una contraseña propia de al menos ocho caracteres (máximo 72 bytes). Se usa al inicializar la base vacía.
-2. En esa carpeta ejecutar `docker compose up --build -d`. El Dockerfile ejecuta las pruebas del servicio antes de crear la imagen. El volumen cuentas conserva la base entre reinicios.
-3. Abrir la carpeta que contiene settings.gradle.kts en Android Studio. Instalar Android SDK 37 y sincronizar Gradle. Ejecutar la variante debug en el emulador. Por defecto consulta http://10.0.2.2:8080/ (el PC anfitrión).
-4. Entrar como **admin** con la clave definida. Abrir el menú superior → **Usuarios**. Escribir el nombre de la cuenta y contraseña, elegir rol, marcar privilegios y guardar.
-5. Crear una operadora con solo **conteo**. Cerrar sesión e ingresar con la nueva cuenta. Seleccionar la sucursal y hacer un conteo. La acción de registrar movimientos queda restringida. La gestión de usuarios requiere ADMIN con el privilegio usuarios tanto en Android como en el servicio. El supervisor se llama ENCARGADO en el código.
-6. Reiniciar el contenedor y repetir el login para comprobar persistencia. Las cuentas de demostración de la versión anterior se reemplazan por cuentas creadas por el administrador. Operadores y encargados reciben SUC-01 de forma predeterminada.
+Aplicación Android de inventario por sucursal. Kotlin y Jetpack Compose muestran catálogo, movimientos, conteos, reposiciones, historial y reportes según el perfil. Retrofit conecta la app con el único servicio Spring Boot. PostgreSQL en Render guarda los datos de negocio. El APK solo necesita la dirección HTTPS del servicio.
 
-## API del servicio
-| Método | Ruta | Función |
+## Render
+
+1. Abre tu base PostgreSQL existente en el panel de Render. En **Info / Connect** identifica el hostname interno, el nombre de la base, el usuario y la contraseña.
+2. En el **Web Service** de MultiTienda, abre **Environment**. Conserva los valores actuales si apuntan a esa misma base. Configura:
+   - `SPRING_DATASOURCE_URL=jdbc:postgresql://HOST_INTERNO:5432/NOMBRE_BASE?sslmode=require`
+   - `SPRING_DATASOURCE_USERNAME=USUARIO_POSTGRES`
+   - `SPRING_DATASOURCE_PASSWORD=CONTRASEÑA_POSTGRES`
+   - `ADMIN_PASSWORD`: clave inicial de al menos ocho caracteres. Se usa únicamente si la tabla de cuentas está vacía.
+3. El servicio y la base deben estar en la misma región para usar el host interno. Usa el entorno Docker de Render con **Root Directory** `servicio` y **Dockerfile Path** `./Dockerfile` relativo a esa raíz. Si el servicio ya estaba funcionando con su Dockerfile, conserva la configuración. El servicio escucha en `PORT`.
+4. Despliega el commit actualizado y espera el estado **Live**. Spring ejecuta `schema.sql`. Conserva las cuentas existentes y crea las tablas de inventario. Si vas a importar un inventario del dispositivo, hazlo antes de registrar operaciones.
+5. En el proyecto Android, abre `gradle.properties` y comprueba `MULTITIENDA_API_URL=https://appmultitienda.onrender.com/`. Sincroniza Gradle y pulsa **Run**. Repite la instalación en el segundo dispositivo. El cambio de backend y el de Android forman parte de la misma actualización.
+
+## Datos y permisos
+
+| Tabla | Contenido |
+|---|---|
+| cuentas | Usuarios, hash de contraseña, roles, privilegios y estado de la cuenta |
+| inventario_estado | Un documento JSON de inventario compartido, con sucursales, existencias por producto, movimientos, conteos, reposiciones e historial |
+| inventario_recibos | Resultado de operaciones por usuario y clave de idempotencia, para que un reintento no duplique el movimiento |
+| inventario_preferencias | Sucursal elegida, filtros y borradores por usuario |
+
+El servidor obtiene la identidad de Spring Security, comprueba rol, permiso, sucursal y versión del saldo. Ejecuta cada operación en una transacción con bloqueo de la fila compartida. Esta decisión conserva el modelo anterior del proyecto y serializa las escrituras de inventario. Los reportes se calculan a partir de esos datos. El cliente mantiene el resultado de la consulta en memoria. La opción «recordar usuario» guarda únicamente el nombre en las preferencias del dispositivo, sin contraseña. La app requiere conexión para iniciar sesión y confirmar operaciones.
+
+## Rutas del servicio
+
+| Método | Ruta | Acción |
 |---|---|---|
-| GET | /api/sesion | Autentica con HTTP Basic y entrega nombre, rol, tiendas y permisos. Credenciales inválidas producen 401. |
-| GET | /api/usuarios/roles | Lista los privilegios seleccionables de cada rol. Requiere usuarios. |
-| POST | /api/usuarios | Alta de cuenta con autorización. Responde 201, 400 por datos inválidos, 403 sin privilegio o 409 por nombre duplicado. |
+| GET | /api/sesion | Validar credenciales HTTP Basic y consultar el perfil |
+| GET, POST | /api/usuarios | Listar o crear cuentas |
+| GET | /api/usuarios/roles | Consultar los privilegios por rol |
+| PUT, DELETE | /api/usuarios/{nombre} | Editar, desactivar, reactivar o eliminar una cuenta |
+| GET | /api/inventario | Consultar el inventario visible para el usuario |
+| POST | /api/inventario/movimientos | Registrar entrada o salida |
+| POST | /api/inventario/conteos | Registrar conteo físico |
+| POST | /api/inventario/conteos/{id}/decision | Aprobar o rechazar una diferencia |
+| POST | /api/inventario/reposiciones | Solicitar reposición |
+| POST | /api/inventario/sucursales/{id} | Cambiar el estado de una sucursal |
+| POST | /api/inventario/catalogo?esNuevo=true o false | Crear o editar producto |
+| POST | /api/inventario/catalogo/{sku}/activo?activo=true o false | Activar o desactivar producto |
+| GET | /api/inventario/preferencias | Leer preferencias propias |
+| PUT, DELETE | /api/inventario/preferencias/{clave} | Guardar o eliminar una preferencia |
 
-Ejemplo de cuerpo: `{"nombre":"camila","clave":"Ejemplo-2026","rol":"OPERADOR","permisos":["conteo"]}`. Usar claves propias en el despliegue.
+## Trasladar datos de una instalación anterior
 
-## Nube
-Crear un servicio Docker con contexto de build **servicio/** y su Dockerfile, una instancia y un volumen persistente montado en **/data**, escribible por UID 10001. Configurar ADMIN_PASSWORD como secreto y habilitar HTTPS en el host. El servidor lee PORT (por defecto 8080). En el archivo gradle.properties de usuario o proyecto, definir MULTITIENDA_API_URL con la URL HTTPS real terminada en barra. Volver a compilar Android. Comprobar login, alta y persistencia tras reinicio. El repositorio no contiene secretos ni una URL pública provisionada.
+Si solo usaste el catálogo inicial, el backend lo crea en PostgreSQL en la primera consulta. Si registraste cambios en Room, exporta primero una copia consistente de **la instalación que contiene el inventario correcto**. Las instalaciones antiguas tenían historiales independientes.
 
-## Pruebas
-Desde servicio, ejecutar `mvn test` con JDK 17 o superior y Maven. Desde la raíz, ejecutar `.\gradlew.bat testDebugUnitTest`. Con emulador iniciado, ejecutar `.\gradlew.bat connectedDebugAndroidTest`. Las pruebas instrumentadas de inventario inyectan un autenticador de prueba para poder verificar Room independientemente de la red. La verificación de extremo a extremo usa el servicio real según los pasos anteriores.
+1. Abre la versión anterior en Android Studio con el emulador original. En **App Inspection → Database Inspector**, selecciona el proceso de MultiTienda y la base `gestion_preferencias.db`. Usa **Export to file**, selecciona la base completa y el formato de base SQLite. Conserva la copia fuera del repositorio. Mantén instalada la versión anterior hasta guardar esa copia.
+2. Tras el despliegue del backend y **antes de la primera escritura de inventario** en la nube, abre PowerShell en la carpeta del proyecto. Con Python 3.9 o superior ejecuta:
+   ```powershell
+   py -m pip install "psycopg[binary]"
+   py herramientas/importar_room.py "C:\respaldos\gestion_preferencias.db"
+   ```
+3. Pega la **External Database URL** de la base cuando el programa la pida. La entrada es oculta. La importación lee la copia SQLite, revisa las colecciones de inventario y carga los datos en una transacción. Los recibos requieren su historial asociado. Las preferencias se vinculan a cuentas existentes con el mismo nombre. El script informa de preferencias omitidas. Si el servidor ya tiene operaciones o una importación, se detiene sin sobrescribirlas.
+4. Comprueba desde dos dispositivos la cantidad de un producto conocido y el historial de un movimiento anterior. Conserva la copia hasta terminar esa comprobación. Una segunda instalación con datos distintos requiere conciliación antes de importarlos.
 
-## Organización
-- app: interfaz, navegación, validaciones, estado, escáner y persistencia local de la base original.
-- CuentasApi.kt: contrato Retrofit y sesión remota.
-- UsuariosScreen.kt: alta y selección individual de privilegios.
-- servicio: autenticación, autorización, persistencia, endpoints, pruebas y Dockerfile.
+## Demostración y pruebas
+
+**Backend en el PC con la base en Render.** Configura en la terminal del PC las tres variables `SPRING_DATASOURCE_*` anteriores, usando ahora el hostname **externo** con `sslmode=require`. Configura también `ADMIN_PASSWORD`. Desde `servicio` ejecuta `mvn spring-boot:run` con JDK 17 y Maven. Desde la raíz y con el emulador abierto instala la versión de prueba:
+```powershell
+.\gradlew.bat :app:installDebug "-PMULTITIENDA_API_URL=http://10.0.2.2:8080/"
+```
+Para el celular compila e instala con la URL HTTPS de Render. Los dos servicios pueden consultar la misma base en la nube.
+
+**Prueba funcional.** Inicia sesión con una cuenta que tenga el privilegio de movimiento. Registra la entrada de dos unidades. Desde una segunda sesión consulta el mismo SKU y sucursal, actualiza y verifica el saldo y el historial. Con una cuenta sin ese privilegio verifica que no pueda registrar la entrada.
+
+**Pruebas automatizadas.** Desde `servicio`, ejecuta `mvn verify`. Desde la raíz, ejecuta `.\gradlew.bat testDebugUnitTest`. Las pruebas instrumentadas que hacen escrituras requieren un backend de pruebas aislado, con cuentas admin, op.alameda, enc.alameda y gerencia con los permisos correspondientes, y el catálogo inicial. Pasa al runner los argumentos `backendPruebas` (misma URL de la compilación de pruebas) y `clavePrueba` de esas cuentas. Las pruebas de servidor usan H2 exclusivamente en el ámbito de test. El servicio desplegado requiere PostgreSQL.

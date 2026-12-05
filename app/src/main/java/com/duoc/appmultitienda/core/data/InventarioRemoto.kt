@@ -1,0 +1,96 @@
+package com.duoc.appmultitienda.core.data
+
+import android.content.Context
+import com.duoc.appmultitienda.core.model.*
+import com.google.gson.Gson
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import retrofit2.HttpException
+import java.io.IOException
+
+class InventarioRemoto(context: Context) : InventarioGateway {
+    private val api = CuentasRemotas.inventario
+    private val estado = MutableStateFlow(Datos())
+    override val datos = estado.asStateFlow()
+    private val mutex = Mutex()
+    private val ajustes = mutableMapOf<String,String>()
+    // El nombre recordado es una preferencia del dispositivo previa al inicio de sesión.
+    private val dispositivo = context.applicationContext.getSharedPreferences("acceso", Context.MODE_PRIVATE)
+
+    private suspend fun <T> llamada(esCambio: Boolean = false, peticion: suspend () -> T): T =
+        try { peticion() }
+        catch (e: IOException) { throw FalloDatos("Sin conexión al servicio.", "RED", incierto = esCambio) }
+        catch (e: HttpException) {
+            val detalle = runCatching { Gson().fromJson(e.response()?.errorBody()?.string(), ApiError::class.java) }.getOrNull()
+            val mensaje = detalle?.mensaje ?: when(e.code()) {
+                401 -> "Credenciales incorrectas o sesión finalizada."
+                403 -> "No cuentas con permisos para realizar esto"
+                else -> "El servicio respondió con error ${e.code()}."
+            }
+            throw FalloDatos(mensaje, detalle?.code ?: "SERVICIO", e.code(), detalle?.vigente)
+        }
+
+    override val preferencias = object : Preferencias {
+        override suspend fun leer(clave: String): String? =
+            if (clave == "usuario-recordado") dispositivo.getString(clave,null) else ajustes[clave]
+
+        override suspend fun escribir(clave: String, valor: String) {
+            if (clave == "usuario-recordado") dispositivo.edit().putString(clave,valor).apply()
+            else {
+                llamada { api.preferencia(clave,PreferenciaRemota(valor)) }
+                ajustes[clave] = valor
+            }
+        }
+        override suspend fun borrar(clave: String) {
+            if (clave == "usuario-recordado") dispositivo.edit().remove(clave).apply()
+            else { llamada { api.borrar(clave) }; ajustes.remove(clave) }
+        }
+    }
+
+    override suspend fun login(usuario: String, clave: String) = mutex.withLock {
+        try {
+            val cuenta = llamada { CuentasRemotas.entrar(usuario, clave) }
+            val inventario = llamada { api.leer() }
+            ajustes.clear()
+            ajustes.putAll(llamada { api.preferencias() })
+            val elegida = ajustes["tienda:${cuenta.id}"]?.takeIf { id ->
+                inventario.sucursales.any { it.id == id && it.activa && it.permitida }
+            }
+            estado.value = Datos(usuario=cuenta, snapshot=inventario, tiendaId=elegida)
+        } catch (e: Exception) {
+            CuentasRemotas.salir(); ajustes.clear(); estado.value = Datos(); throw e
+        }
+    }
+    override suspend fun logout() = mutex.withLock {
+        CuentasRemotas.salir(); ajustes.clear(); estado.value = Datos()
+    }
+    override suspend fun refrescar() = mutex.withLock {
+        if (estado.value.usuario != null) estado.value = estado.value.copy(snapshot=llamada { api.leer() })
+    }
+    override suspend fun seleccionar(id: String) = mutex.withLock {
+        val u = estado.value.usuario ?: throw FalloDatos("Inicia sesión.","SESION")
+        if (estado.value.activas.none { it.id == id }) throw FalloDatos("Sucursal no disponible.","TIENDA")
+        preferencias.escribir("tienda:${u.id}",id)
+        estado.value = estado.value.copy(tiendaId=id)
+    }
+    override suspend fun buscar(codigo: String): Existencia = mutex.withLock {
+        val d = estado.value
+        return@withLock d.existenciasTienda.firstOrNull { it.producto.inactivo != true &&
+            (it.producto.sku.equals(codigo.trim(), true) || it.producto.codigoBarras == codigo.trim()) }
+            ?: throw FalloDatos("Producto no encontrado en la sucursal.","PRODUCTO")
+    }
+    private suspend fun <T> cambio(peticion: suspend () -> Resultado<T>): T = mutex.withLock {
+        val respuesta = llamada(true, peticion)
+        estado.value = estado.value.copy(snapshot=respuesta.snapshot)
+        respuesta.valor
+    }
+    override suspend fun movimiento(request: MovimientoRequest) = cambio { api.movimiento(request) }
+    override suspend fun contar(request: ConteoRequest) = cambio { api.contar(request) }
+    override suspend fun resolver(id: String, request: ResolverRequest) = cambio { api.resolver(id, request) }
+    override suspend fun reponer(request: ReposicionRequest) = cambio { api.reponer(request) }
+    override suspend fun cambiarSucursal(id: String, request: EstadoTiendaRequest) = cambio { api.cambiarSucursal(id, request) }
+    override suspend fun guardarProducto(request: CatalogoProductoRequest, esNuevo: Boolean) = cambio { api.guardarProducto(request, esNuevo) }
+    override suspend fun cambiarEstadoProducto(sku: String, activo: Boolean) = cambio { api.cambiarEstadoProducto(sku, activo) }
+}

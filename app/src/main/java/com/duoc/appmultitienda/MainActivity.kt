@@ -10,13 +10,13 @@ import com.duoc.appmultitienda.core.ui.SplashMultiTienda
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
-import com.duoc.appmultitienda.core.data.LocalInventarioGateway
+import com.duoc.appmultitienda.core.data.InventarioRemoto
 import com.duoc.appmultitienda.core.ui.AppRoot
 import com.duoc.appmultitienda.core.ui.MultiTiendaTheme
 
 /** Arranque único: pantallas 1.0.1 + fuente local del proyecto integrado. */
 class MainActivity : ComponentActivity() {
-    private val repositorio by lazy { LocalInventarioGateway(applicationContext) }
+    private val repositorio by lazy { InventarioRemoto(applicationContext) }
 
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {

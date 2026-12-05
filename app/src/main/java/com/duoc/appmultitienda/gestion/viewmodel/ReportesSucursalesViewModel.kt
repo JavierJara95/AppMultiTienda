@@ -21,7 +21,8 @@ class ReportesSucursalesViewModel(
     init { actualizarReporte() }
     fun seleccionar(id: String?) { _seleccion.value = id; actualizarReporte() }
     fun actualizarReporte() = viewModelScope.launch {
-        _filas.value = repository.obtenerMovimientos(_seleccion.value)
+        try { _filas.value = repository.obtenerMovimientos(_seleccion.value) }
+        catch (e: com.duoc.appmultitienda.core.model.FalloDatos) { _mensaje.value = e.message }
     }
     fun cambiarEstado(id: String, activa: Boolean) = viewModelScope.launch {
         _mensaje.value = if (repository.cambiarEstado(id, activa)) "Estado de sucursal actualizado (simulación)" else "Sucursal no encontrada"

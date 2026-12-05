@@ -20,7 +20,14 @@ interface CuentasApi {
 object CuentasRemotas {
     private val api by lazy { Retrofit.Builder().baseUrl(BuildConfig.API_URL)
         .addConverterFactory(GsonConverterFactory.create()).build().create(CuentasApi::class.java) }
-    private var acceso = ""
+    @Volatile private var acceso = ""
+    val inventario: InventarioApi by lazy {
+        val cliente = okhttp3.OkHttpClient.Builder().addInterceptor { cadena ->
+            cadena.proceed(cadena.request().newBuilder().header("Authorization", acceso).build())
+        }.build()
+        Retrofit.Builder().baseUrl(BuildConfig.API_URL).client(cliente)
+            .addConverterFactory(GsonConverterFactory.create()).build().create(InventarioApi::class.java)
+    }
     suspend fun entrar(nombre: String, clave: String): Usuario {
         val credencial = Credentials.basic(nombre.trim().lowercase(), clave, Charsets.UTF_8)
         return api.sesion(credencial).also { acceso = credencial }

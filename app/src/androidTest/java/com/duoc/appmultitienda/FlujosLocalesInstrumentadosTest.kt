@@ -2,7 +2,7 @@ package com.duoc.appmultitienda
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.duoc.appmultitienda.core.data.LocalInventarioGateway
+import com.duoc.appmultitienda.core.data.InventarioRemoto
 import com.duoc.appmultitienda.core.model.*
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
@@ -10,13 +10,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.UUID
 
-/** Estas pruebas requieren un emulador o teléfono. No implican una API remota. */
+/** Estas pruebas requieren un emulador o teléfono. Requieren el backend dedicado de pruebas. */
 @RunWith(AndroidJUnit4::class)
 class FlujosLocalesInstrumentadosTest {
     @Test fun cuatroRoles_Permisos_Conteo_Persistencia_Informes() = runBlocking {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-        val repo = LocalInventarioGateway(ctx, ::autenticarPrueba)
-        repo.login("op.alameda", "demo123")
+        val repo = InventarioRemoto(ctx)
+        repo.login("op.alameda", clavePrueba())
         assertEquals("OPERADOR", repo.datos.value.usuario?.rol)
         repo.seleccionar("SUC-01")
         val item = repo.buscar("ARR-002")
@@ -31,7 +31,7 @@ class FlujosLocalesInstrumentadosTest {
         } catch (e: FalloDatos) { assertEquals("ROL", e.codigo) }
         repo.logout()
 
-        repo.login("enc.alameda", "demo123")
+        repo.login("enc.alameda", clavePrueba())
         assertEquals("ENCARGADO", repo.datos.value.usuario?.rol)
         repo.seleccionar("SUC-01")
         val res = repo.resolver(conteo.id, ResolverRequest(true,"Diferencia aprobada por el encargado",item.version, UUID.randomUUID().toString()))
@@ -39,7 +39,7 @@ class FlujosLocalesInstrumentadosTest {
         assertEquals(contado, repo.buscar("ARR-002").cantidad)
         repo.logout()
 
-        repo.login("gerencia", "demo123")
+        repo.login("gerencia", clavePrueba())
         assertEquals("GERENCIA", repo.datos.value.usuario?.rol)
         assertTrue(repo.datos.value.snapshot.movimientos.any { it.conteoId == conteo.id })
         try {
@@ -48,15 +48,15 @@ class FlujosLocalesInstrumentadosTest {
         } catch (e: FalloDatos) { assertEquals("ROL", e.codigo) }
         repo.logout()
 
-        repo.login("admin", "demo123")
+        repo.login("admin", clavePrueba())
         assertEquals("ADMIN", repo.datos.value.usuario?.rol)
         val activa = repo.cambiarSucursal("SUC-03", EstadoTiendaRequest(true, UUID.randomUUID().toString()))
         assertTrue(activa.activa)
         repo.logout()
 
-        // Segunda instancia: consulta lo guardado en la MISMA base Room existente.
-        val repoReabierto = LocalInventarioGateway(ctx, ::autenticarPrueba)
-        repoReabierto.login("admin", "demo123")
+        // Segunda instancia: consulta lo guardado en la misma base PostgreSQL.
+        val repoReabierto = InventarioRemoto(ctx)
+        repoReabierto.login("admin", clavePrueba())
         assertTrue(repoReabierto.datos.value.snapshot.sucursales.any { it.id == "SUC-03" && it.activa })
         assertEquals(contado, repoReabierto.datos.value.snapshot.existencias.first {
             it.tiendaId == "SUC-01" && it.producto.sku == "ARR-002"

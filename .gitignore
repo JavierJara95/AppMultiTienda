@@ -14,3 +14,5 @@
 .cxx
 local.properties
 .env
+/servicio/target/
+/herramientas/__pycache__/

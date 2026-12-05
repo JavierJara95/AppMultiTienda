@@ -100,7 +100,8 @@ class GestionViewModel(private val repo: InventarioGateway, private val writer: 
             }
         _ui.update { it.copy(historial = filtro, erroresHistorial = errores) }
         viewModelScope.launch {
-            repo.preferencias.escribir("historial:$actor", gson.toJson(filtro))
+            try { repo.preferencias.escribir("historial:$actor", gson.toJson(filtro)) }
+            catch (e: FalloDatos) { _ui.update { it.copy(erroresHistorial = errores + ("red" to e.message.orEmpty())) } }
         }
     }
 
@@ -113,7 +114,10 @@ class GestionViewModel(private val repo: InventarioGateway, private val writer: 
                 exportacion = "INICIAL",
             )
         }
-        viewModelScope.launch { repo.preferencias.escribir("reporte:$actor", gson.toJson(filtro)) }
+        viewModelScope.launch {
+            try { repo.preferencias.escribir("reporte:$actor", gson.toJson(filtro)) }
+            catch (e: FalloDatos) { _ui.update { it.copy(errorReporte = e.message) } }
+        }
     }
 
     fun revisar(c: Conteo, aprobar: Boolean) =

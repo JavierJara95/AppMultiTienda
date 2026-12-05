@@ -2,7 +2,7 @@ package com.duoc.appmultitienda
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.duoc.appmultitienda.core.data.LocalInventarioGateway
+import com.duoc.appmultitienda.core.data.InventarioRemoto
 import com.duoc.appmultitienda.core.model.CatalogoProductoRequest
 import com.duoc.appmultitienda.core.model.FalloDatos
 import kotlinx.coroutines.runBlocking
@@ -10,36 +10,36 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Requiere teléfono/emulador. Usa exclusivamente la base Room existente. */
+/** Requiere teléfono/emulador. Usa el backend dedicado de pruebas. */
 @RunWith(AndroidJUnit4::class)
 class CatalogoAdminInstrumentadoTest {
-    @Test fun adminCreaEditaDesactivaYConservaDatosEnRoom() = runBlocking {
+    @Test fun adminCreaEditaDesactivaYConservaDatosEnPostgres() = runBlocking {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-        val repo = LocalInventarioGateway(ctx, ::autenticarPrueba)
+        val repo = InventarioRemoto(ctx)
         val sku = "TEST-" + System.currentTimeMillis().toString().takeLast(8)
         val barras = "78" + System.currentTimeMillis().toString().takeLast(11)
         val request = CatalogoProductoRequest(sku, barras, "Producto de prueba", "Pruebas", "ud",
             "Pasillo de pruebas", 4, listOf("SUC-01", "SUC-02"))
-        repo.login("op.alameda", "demo123")
+        repo.login("op.alameda", clavePrueba())
         try {
             repo.guardarProducto(request, esNuevo = true)
             fail("Operador no debe crear productos")
         } catch (e: FalloDatos) { assertEquals("ROL", e.codigo) }
         repo.logout()
-        repo.login("gerencia", "demo123")
+        repo.login("gerencia", clavePrueba())
         try {
             repo.guardarProducto(request, esNuevo = true)
             fail("Gerencia original no debe crear productos")
         } catch (e: FalloDatos) { assertEquals("ROL", e.codigo) }
         repo.logout()
-        repo.login("admin", "demo123")
+        repo.login("admin", clavePrueba())
         repo.guardarProducto(request, esNuevo = true)
         assertEquals(2, repo.datos.value.snapshot.existencias.count { it.producto.sku == sku })
         repo.guardarProducto(request.copy(nombre = "Producto actualizado", minimo = 7), esNuevo = false)
         repo.cambiarEstadoProducto(sku, activo = false)
         repo.logout()
-        val reabierto = LocalInventarioGateway(ctx, ::autenticarPrueba)
-        reabierto.login("admin", "demo123")
+        val reabierto = InventarioRemoto(ctx)
+        reabierto.login("admin", clavePrueba())
         val registros = reabierto.datos.value.snapshot.existencias.filter { it.producto.sku == sku }
         assertEquals(2, registros.size)
         assertTrue(registros.all { it.producto.inactivo == true && it.minimo == 7 && it.cantidad == 0 })

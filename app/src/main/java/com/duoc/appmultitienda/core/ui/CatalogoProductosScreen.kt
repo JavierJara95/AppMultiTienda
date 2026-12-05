@@ -21,7 +21,7 @@ import com.duoc.appmultitienda.core.data.InventarioGateway
 import com.duoc.appmultitienda.core.model.*
 import kotlinx.coroutines.launch
 
-/** Administración del catálogo SOLO para ADMIN; se guarda en el Snapshot Room existente. */
+/** Administración del catálogo SOLO para ADMIN; se guarda en el inventario de PostgreSQL. */
 @Composable
 fun CatalogoProductosScreen(datos: Datos, repo: InventarioGateway) {
     if (datos.usuario?.rol != "ADMIN") {
