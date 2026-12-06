@@ -1,6 +1,6 @@
 # MultiTienda — EFT / Render
 
-Aplicación Android de inventario por sucursal. Kotlin, Jetpack Compose, MVVM, DataStore y Retrofit. **La configuración predeterminada vuelve a ser la del proyecto original de Javier: `https://appmultitienda.onrender.com/`. No necesita Docker Desktop ni PostgreSQL local para ejecutar Android.**
+Aplicación Android de inventario por sucursal. Kotlin, Jetpack Compose, MVVM, Room y Retrofit. **La configuración predeterminada vuelve a ser la del proyecto original de Javier: `https://appmultitienda.onrender.com/`. No necesita Docker Desktop ni PostgreSQL local para ejecutar Android.**
 
 ## Ejecutar como antes
 
@@ -45,7 +45,7 @@ El único backend de la app es `servicio/` (Spring Boot + PostgreSQL en Render).
 | inventario_recibos | Resultado de operaciones por usuario y clave de idempotencia, para que un reintento no duplique el movimiento |
 | inventario_preferencias | Sucursal elegida, filtros y borradores por usuario |
 
-El servidor obtiene la identidad de Spring Security, comprueba rol, permiso, sucursal y versión del saldo. Ejecuta cada operación en una transacción con bloqueo de la fila compartida. Esta decisión conserva el modelo anterior del proyecto y serializa las escrituras de inventario. Los reportes se calculan a partir de esos datos. El cliente mantiene el resultado de la consulta en memoria. Al marcar «Mantener sesión en este dispositivo», Android cifra el token con AES-GCM y una clave de Android Keystore y lo guarda en Preferences DataStore. Guarda por separado el nombre recordado. El token guardado se asocia a la URL del backend. La app requiere conexión para iniciar sesión y confirmar operaciones.
+El servidor obtiene la identidad de Spring Security, comprueba rol, permiso, sucursal y versión del saldo. Ejecuta cada operación en una transacción con bloqueo de la fila compartida. Esta decisión conserva el modelo anterior del proyecto y serializa las escrituras de inventario. Los reportes se calculan a partir de esos datos. El cliente mantiene el resultado de la consulta en memoria. Al marcar «Mantener sesión en este dispositivo», Android cifra el token con AES-GCM y una clave de Android Keystore y lo guarda en una entidad de Room (SQLite). La versión anterior de DataStore solo se consulta una vez para importar automáticamente un token existente. Guarda por separado el nombre recordado. El token guardado se asocia a la URL del backend. La app requiere conexión para iniciar sesión y confirmar operaciones.
 
 ## Rutas del servicio
 
@@ -100,7 +100,7 @@ Para el celular compila e instala con la URL HTTPS de Render. La app usa el serv
 3. Pulsa «Cerrar sesión» con conexión. La app borra la copia del dispositivo y el servicio revoca el token en PostgreSQL. Al abrir de nuevo, aparece el login. Sin conexión, el cierre elimina la copia local y el token del servidor expira al cumplirse las ocho horas.
 4. Repite el ingreso con la casilla desmarcada. La sesión se mantiene solo en memoria mientras vive el proceso.
 
-Archivos para la defensa: `Tokens.java` emite, verifica y revoca; `FiltroToken.java` autentica las peticiones; `CuentasApi.kt` obtiene y envía el token; `TokenDataStore.kt` cifra y persiste; `InventarioRemoto.kt` restaura el inventario con la sesión válida; `SesionViewModel.kt` coordina la interfaz. Las cuentas y permisos se consultan en la base al validar el token. Los clientes anteriores siguen pudiendo usar HTTP Basic.
+Archivos para la defensa: `Tokens.java` emite, verifica y revoca; `FiltroToken.java` autentica las peticiones; `CuentasApi.kt` obtiene y envía el token; `CifradoTokenSesion.kt` cifra y `TokenRoomStore.kt` persiste en Room; `InventarioRemoto.kt` restaura el inventario con la sesión válida; `SesionViewModel.kt` coordina la interfaz. Las cuentas y permisos se consultan en la base al validar el token. Los clientes anteriores siguen pudiendo usar HTTP Basic.
 
 ## Corrección del perfil (06-12-2026)
 

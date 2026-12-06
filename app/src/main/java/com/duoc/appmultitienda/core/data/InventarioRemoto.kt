@@ -12,7 +12,7 @@ import retrofit2.HttpException
 import java.io.IOException
 
 class InventarioRemoto(context: Context) : InventarioGateway {
-    private val tokens = TokenDataStore(context)
+    private val tokens = TokenRoomStore(context)
     private val api = CuentasRemotas.inventario
     private val estado = MutableStateFlow(Datos())
     override val datos = estado.asStateFlow()

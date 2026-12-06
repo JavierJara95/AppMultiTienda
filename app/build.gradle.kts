@@ -4,6 +4,7 @@ import org.gradle.testing.jacoco.tasks.JacocoCoverageVerification
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
     id("jacoco")
 }
 
@@ -60,6 +61,13 @@ android {
 }
 
 dependencies {
+    // Room es el almacenamiento principal de la sesion (SQLite + DAO).
+    implementation("androidx.room:room-runtime:2.8.5")
+    implementation("androidx.room:room-ktx:2.8.5")
+    ksp("androidx.room:room-compiler:2.8.5")
+
+    // SOLO para importar y eliminar una vez los tokens cifrados de versiones previas.
+    // Los tokens nuevos se guardan exclusivamente en Room.
     implementation("androidx.datastore:datastore-preferences:1.1.7")
     testImplementation("io.mockk:mockk:1.13.13")
     implementation("com.squareup.retrofit2:retrofit:2.11.0")
@@ -142,4 +150,9 @@ tasks.register<JacocoCoverageVerification>("verificarCoberturaLogica") {
     violationRules {
         rule { limit { counter = "LINE"; value = "COVEREDRATIO"; minimum = "0.80".toBigDecimal() } }
     }
+}
+
+// Los esquemas se guardan para preparar futuras migraciones de version de Room.
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
