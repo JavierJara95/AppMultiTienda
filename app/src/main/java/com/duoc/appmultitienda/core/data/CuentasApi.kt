@@ -57,13 +57,7 @@ object CuentasRemotas {
             .build()
             .create(CuentasApi::class.java)
     }
-    private val reportesApi by lazy {
-        Retrofit.Builder().baseUrl(BuildConfig.REPORTES_URL).client(clienteHttp)
-            .addConverterFactory(GsonConverterFactory.create()).build()
-            .create(com.duoc.appmultitienda.gestion.repository.ReportesApi::class.java)
-    }
     @Volatile private var acceso = ""
-    suspend fun consultarReportes(datos: com.duoc.appmultitienda.gestion.repository.SolicitudReporte) = reportesApi.consultar(acceso, datos)
     val inventario: InventarioApi by lazy {
         val cliente = clienteHttp.newBuilder().addInterceptor { cadena ->
             cadena.proceed(cadena.request().newBuilder().header("Authorization", acceso).build())

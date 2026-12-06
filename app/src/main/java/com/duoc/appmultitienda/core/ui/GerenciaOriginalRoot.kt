@@ -43,13 +43,9 @@ private class ReportesLocales(private val repo: InventarioGateway) : ReportesSuc
 
 @Composable
 fun GerenciaOriginalRoot(repo: InventarioGateway, sesion: SesionViewModel) {
-    val adapter = remember(repo) {
-        // El servicio existente de Render es la fuente por defecto. El segundo
-        // servicio solo se usa si fue desplegado y configurado explícitamente.
-        if (com.duoc.appmultitienda.BuildConfig.REPORTES_URL.isNotBlank())
-            com.duoc.appmultitienda.gestion.repository.ReportesRemotosRepository()
-        else ReportesLocales(repo)
-    }
+    // Un solo backend: la consulta se obtiene desde el inventario principal.
+    // Los archivos PDF/CSV se generan localmente en Android.
+    val adapter = remember(repo) { ReportesLocales(repo) }
     val vm: ReportesSucursalesViewModel = viewModel(
         key = "gerencia-informes:${repo.datos.value.usuario?.id}",
         factory = vmFactory { ReportesSucursalesViewModel(adapter) }

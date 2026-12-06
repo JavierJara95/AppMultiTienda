@@ -5,7 +5,7 @@ Aplicación Android de inventario por sucursal. Kotlin, Jetpack Compose, MVVM, D
 ## Ejecutar como antes
 
 1. Abre la carpeta raíz en Android Studio y conserva el SDK/JDK del proyecto original.
-2. En `gradle.properties`, comprueba `MULTITIENDA_API_URL=https://appmultitienda.onrender.com/` y `MULTITIENDA_REPORTES_URL=` (vacío).
+2. En `gradle.properties`, comprueba `MULTITIENDA_API_URL=https://appmultitienda.onrender.com/`.
 3. Sincroniza Gradle y pulsa Run. Usa las cuentas existentes. No inicialices una base nueva ni cambies las variables de Render.
 4. El login, catálogo, inventario, escáner y reportes usan el servicio existente. Los endpoints nuevos de perfil, recuperación y Swagger requieren que Render despliegue el backend actualizado de esta copia.
 
@@ -13,17 +13,17 @@ Aplicación Android de inventario por sucursal. Kotlin, Jetpack Compose, MVVM, D
 
 Antes de integrar, verifica la compilación y las pruebas, respalda PostgreSQL y revisa los cambios con Javier. En el Web Service existente conserva su repositorio, región, Root Directory `servicio`, Dockerfile `./Dockerfile` y variables `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` y `ADMIN_PASSWORD`. No publiques las credenciales. Docker se usa en la infraestructura de Render, no en tu PC. El Dockerfile original no fue modificado. Al desplegar el commit actualizado, Spring ejecuta `schema.sql`, que añade dos columnas de perfil y una tabla de recuperación mediante IF NOT EXISTS, sin eliminar datos. Verifica el estado Live y Swagger en `https://appmultitienda.onrender.com/swagger-ui/index.html`. La migración y el despliegue todavía no fueron ejecutados.
 
-## Segundo servicio: opcional, no requerido para usar la aplicación
+## Arquitectura final: un solo servicio
 
-`servicio-reportes/` conserva la implementación adicional de reportes como alternativa para la rúbrica. **Por defecto no se llama a ese servicio**: Gerencia usa el adaptador original de inventario. Si el equipo decide desplegarlo, crear otro Web Service en Render con raíz `servicio-reportes`, una base PostgreSQL separada y variables `INVENTARIO_URL` (URL HTTPS del servicio principal), `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` y `SPRING_DATASOURCE_PASSWORD`. Solo después de comprobar su funcionamiento, establecer `MULTITIENDA_REPORTES_URL` con su URL HTTPS terminada en `/`. Hasta entonces la integración de dos microservicios independientes no está acreditada. No se ha creado ni desplegado ese servicio.
+El único backend de la app es `servicio/` (Spring Boot + PostgreSQL en Render). La carpeta `servicio-reportes/` y el selector de URL del segundo backend se retiraron. Gerencia obtiene los movimientos de `/api/inventario` a través de `InventarioRemoto` / `ReportesLocales` y genera PDF/CSV en Android, sin depender de un backend adicional. La API pública Open-Meteo es una **API externa**, no un microservicio propio.
 
 ## Pruebas y firma
 
 - Windows, raíz del proyecto: `.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest`.
 - Cobertura: `.\gradlew.bat :app:jacocoTestReport :app:verificarCoberturaLogica --no-configuration-cache`. La cobertura del 80% todavía no está demostrada.
-- Backend: `mvn verify` dentro de `servicio` y, opcionalmente, `servicio-reportes`. Las pruebas unitarias no requieren Docker ni una base real.
-- `herramientas/firmar_release.ps1` permite generar un APK firmado con Render original y el segundo servicio opcional. No publiques el JKS ni contraseñas.
-- `compose.pruebas.yaml` y `herramientas/prueba_integracion_local.py` quedan únicamente para pruebas aisladas opcionales. Para ejecutarlas contra servicios locales, sobreescribe ambas URL mediante propiedades Gradle: `-PMULTITIENDA_API_URL=http://10.0.2.2:8080/ -PMULTITIENDA_REPORTES_URL=http://10.0.2.2:8081/`. Nunca apuntes las pruebas de escritura automatizada a la base real.
+- Backend: `mvn verify` dentro de `servicio`. Las pruebas unitarias no requieren Docker ni una base real.
+- `herramientas/firmar_release.ps1` permite generar un APK firmado con el backend principal. No publiques el JKS ni contraseñas.
+- `compose.pruebas.yaml` y `herramientas/prueba_integracion_local.py` quedan únicamente para pruebas aisladas opcionales. Para ejecutarlas contra servicios locales, sobreescribe la URL principal mediante la propiedad Gradle: `-PMULTITIENDA_API_URL=http://10.0.2.2:8080/`. Nunca apuntes las pruebas de escritura automatizada a la base real.
 - Los cambios nuevos de perfil y recuperación deben probarse primero en una base de pruebas. Las funcionalidades originales también requieren regresión manual. No hay certificación de compilación o cobertura.
 
 ## Endpoints adicionales
@@ -34,7 +34,6 @@ Antes de integrar, verifica la compilación y las pruebas, respalda PostgreSQL y
 | POST | `/api/usuarios/{nombre}/recuperacion` | Código de recuperación emitido por administrador autorizado |
 | POST | `/api/recuperacion/confirmar` | Recuperar contraseña sin sesión |
 | GET | `/v3/api-docs` | Documentación OpenAPI |
-| POST | `/api/reportes/consultas` | Solo segundo servicio opcional |
 
 ## Datos y permisos
 
@@ -88,7 +87,7 @@ Si solo usaste el catálogo inicial, el backend lo crea en PostgreSQL en la prim
 ```powershell
 .\gradlew.bat :app:installDebug "-PMULTITIENDA_API_URL=http://10.0.2.2:8080/"
 ```
-Para el celular compila e instala con la URL HTTPS de Render. La app usa el servicio principal existente; el servicio de reportes opcional usa su propia base.
+Para el celular compila e instala con la URL HTTPS de Render. La app usa el servicio principal existente; Gerencia utiliza los datos del backend principal.
 
 **Prueba funcional.** Inicia sesión con una cuenta que tenga el privilegio de movimiento. Registra la entrada de dos unidades. Desde una segunda sesión consulta el mismo SKU y sucursal, actualiza y verifica el saldo y el historial. Con una cuenta sin ese privilegio verifica que no pueda registrar la entrada.
 

@@ -1,4 +1,4 @@
-"""Prueba real HTTP SOLO contra los dos servicios locales del compose de pruebas.
+"""Prueba real HTTP SOLO contra el servicio local aislado de compose.pruebas.yaml.
 Crea cuentas y producto de prueba; no usar contra producción. No imprime claves ni tokens.
 """
 import base64
@@ -10,7 +10,6 @@ import urllib.error
 import uuid
 
 BASE = 'http://127.0.0.1:8080'
-REPORTES = 'http://127.0.0.1:8081'
 
 def llamada(metodo, ruta, datos=None, auth=None, esperado=200, base=BASE):
     headers = {'Accept': 'application/json'}
@@ -36,7 +35,7 @@ def ok(texto):
     print('OK:', texto)
 
 def main():
-    if input('¿Confirmas que 8080 y 8081 son los servicios AISLADOS de compose.pruebas.yaml? (SI): ') != 'SI':
+    if input('¿Confirmas que 8080 es el servicio AISLADO de compose.pruebas.yaml? (SI): ') != 'SI':
         raise SystemExit('Cancelado')
     admin = login('admin', getpass.getpass('Clave del admin local: '))
     sufijo = uuid.uuid4().hex[:8]
@@ -89,10 +88,12 @@ def main():
     movimiento('SALIDA',4,e['version'],400)
     assert existencia(admin)['cantidad'] == 3
     ok('Alta/edición, código de barras registrado, entradas/salidas y saldo persistido')
-    r = llamada('POST','/api/reportes/consultas',{'sucursalId':'SUC-01'},gerencia,base=REPORTES)
-    assert any(f['producto'] == producto['nombre'] for f in r['filas'])
-    llamada('POST','/api/reportes/consultas',{'sucursalId':'SUC-01'},operador,403,REPORTES)
-    ok('Microservicio de reportes consulta inventario y valida privilegios')
+    # Gerencia consulta su inventario visible desde el backend principal.
+    # Android construye el reporte PDF/CSV a partir de esos movimientos.
+    snapshot_gerencia = llamada('GET', '/api/inventario', auth=gerencia)
+    assert any(m['sku'] == sku and m['tiendaId'] == 'SUC-01'
+               for m in snapshot_gerencia['movimientos'])
+    ok('Gerencia puede consultar movimientos desde el backend principal')
     llamada('DELETE','/api/sesion/token',auth=operador,esperado=204)
     llamada('GET','/api/sesion',auth=operador,esperado=401)
     ok('Cierre de sesión revoca token')

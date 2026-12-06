@@ -20,9 +20,7 @@ try {
     $url = Read-Host 'URL HTTPS del backend actualizado (Enter = Render original)'
     if ([string]::IsNullOrWhiteSpace($url)) { $url = 'https://appmultitienda.onrender.com/' }
     if ($url -notmatch '^https://[^\s]+/$') { throw 'Introduce una URL HTTPS terminada en /.' }
-    $reportes = Read-Host 'URL HTTPS de reportes opcional (Enter = backend original)'
-    if ($reportes -and $reportes -notmatch '^https://[^\s]+/$') { throw 'Introduce una URL HTTPS terminada en /.' }
-    & .\gradlew.bat :app:assembleRelease --no-configuration-cache "-PMULTITIENDA_API_URL=$url" "-PMULTITIENDA_REPORTES_URL=$reportes"
+    & .\gradlew.bat :app:assembleRelease --no-configuration-cache "-PMULTITIENDA_API_URL=$url"
     if ($LASTEXITCODE -ne 0) { throw 'Falló la compilación release.' }
     $apk = Join-Path $raiz 'app\build\outputs\apk\release\app-release.apk'
     if (-not (Test-Path $apk)) { throw 'No se encontró el APK firmado esperado.' }

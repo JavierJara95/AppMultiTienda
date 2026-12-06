@@ -14,10 +14,7 @@ android {
     }
 
     val apiUrl = providers.gradleProperty("MULTITIENDA_API_URL").orElse("https://appmultitienda.onrender.com/").get()
-    val reportesUrl = providers.gradleProperty("MULTITIENDA_REPORTES_URL").orElse("").get().trim()
-    require(reportesUrl.isEmpty() || reportesUrl.endsWith("/")) { "MULTITIENDA_REPORTES_URL debe terminar en /" }
     defaultConfig {
-        buildConfigField("String", "REPORTES_URL", "\"$reportesUrl\"")
         buildConfigField("String", "API_URL", "\"$apiUrl\"")
         applicationId = "com.duoc.appmultitienda"
         minSdk = 24

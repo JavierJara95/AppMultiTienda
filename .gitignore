@@ -16,3 +16,8 @@ local.properties
 .env
 /servicio/target/
 /herramientas/__pycache__/
+
+*.jks
+*.keystore
+keystore.properties
+/app/build/
