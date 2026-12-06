@@ -23,6 +23,9 @@ fun AdministrarUsuariosScreen(
     var roles by remember { mutableStateOf(emptyMap<String,List<String>>()) }
     var edicion by remember { mutableStateOf<CuentaResumen?>(null) }
     var borrar by remember { mutableStateOf<CuentaResumen?>(null) }
+    var codigoRecuperacion by remember { mutableStateOf<CodigoRecuperacion?>(null) }
+    var destinatarioCodigo by remember { mutableStateOf("") }
+    var confirmarCodigo by remember { mutableStateOf<CuentaResumen?>(null) }
     var restablecer by remember { mutableStateOf<CuentaResumen?>(null) }
     var nuevaClave by remember { mutableStateOf("") }
     var confirmarClave by remember { mutableStateOf("") }
@@ -72,8 +75,23 @@ fun AdministrarUsuariosScreen(
                         restablecer = cuenta
                     }, enabled = !ocupado) { Text("Cambiar clave") }
                 }
+                TextButton(onClick = { confirmarCodigo = cuenta }, enabled = !ocupado && cuenta.activa) { Text("Emitir código de recuperación") }
             }
         }
+    }
+    confirmarCodigo?.let { cuenta ->
+        AlertDialog(onDismissRequest = { confirmarCodigo = null }, title = { Text("Verificar identidad") },
+            text = { Text("Emite el código solo si verificaste la identidad de ${cuenta.nombre}. Entrégalo por un canal privado. Reemplazará cualquier código previo.") },
+            confirmButton = { TextButton(onClick = { confirmarCodigo = null; ejecutar {
+                destinatarioCodigo = cuenta.nombre
+                codigoRecuperacion = CuentasRemotas.emitirRecuperacion(cuenta.nombre)
+            } }, enabled = !ocupado) { Text("Identidad verificada") } },
+            dismissButton = { TextButton(onClick = { confirmarCodigo = null }) { Text("Cancelar") } })
+    }
+    codigoRecuperacion?.let { codigo ->
+        AlertDialog(onDismissRequest = { codigoRecuperacion = null }, title = { Text("Código para $destinatarioCodigo") },
+            text = { Column { Text("Válido por ${codigo.minutos} minutos. Un solo uso."); androidx.compose.foundation.text.selection.SelectionContainer { Text(codigo.codigo) } } },
+            confirmButton = { TextButton(onClick = { codigoRecuperacion = null }) { Text("Cerrar") } })
     }
     edicion?.let { cuenta ->
         AlertDialog(onDismissRequest={ edicion=null }, title={ Text("Editar " + cuenta.nombre) },

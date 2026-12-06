@@ -1,0 +1,21 @@
+OK perfil válido
+OK perfil inválido
+OK clave corta y confirmación
+OK límite UTF-8
+OK no reutiliza clave
+OK recuperación válida
+OK recuperación inválida
+OK producto válido
+OK producto inválido
+OK stock mínimo negativo
+OK entrada de stock
+OK salida superior al saldo
+OK desborde stock
+OK código válido
+OK login vacío
+OK fecha inválida
+OK admin catálogo
+OK operador sin acceso a catálogo
+OK encargado resuelve
+OK operador sin permiso de revisión
+20 comprobaciones de lógica pura superadas (no sustituye JUnit ni Android).

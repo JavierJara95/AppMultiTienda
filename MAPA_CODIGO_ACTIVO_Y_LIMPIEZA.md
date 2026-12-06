@@ -1,3 +1,5 @@
+> Nota: mapa histórico del commit original. Para los cambios de esta copia (perfil, recuperación, reportes y cobertura), consulta `docs/CAMBIOS.md` e `docs/INFORME_EFT.md`.
+
 > Documento histórico anterior a la migración a PostgreSQL. La arquitectura vigente está en el README.
 
 # MultiTienda — Limpieza de código antiguo (proyecto entregado)

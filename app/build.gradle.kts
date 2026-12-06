@@ -1,6 +1,10 @@
+import org.gradle.testing.jacoco.tasks.JacocoReport
+import org.gradle.testing.jacoco.tasks.JacocoCoverageVerification
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    id("jacoco")
 }
 
 android {
@@ -9,8 +13,11 @@ android {
         version = release(37)
     }
 
-    val apiUrl = providers.gradleProperty("MULTITIENDA_API_URL").orElse("http://10.0.2.2:8080/").get()
+    val apiUrl = providers.gradleProperty("MULTITIENDA_API_URL").orElse("https://appmultitienda.onrender.com/").get()
+    val reportesUrl = providers.gradleProperty("MULTITIENDA_REPORTES_URL").orElse("").get().trim()
+    require(reportesUrl.isEmpty() || reportesUrl.endsWith("/")) { "MULTITIENDA_REPORTES_URL debe terminar en /" }
     defaultConfig {
+        buildConfigField("String", "REPORTES_URL", "\"$reportesUrl\"")
         buildConfigField("String", "API_URL", "\"$apiUrl\"")
         applicationId = "com.duoc.appmultitienda"
         minSdk = 24
@@ -21,8 +28,23 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    val rutaFirma = providers.environmentVariable("MULTITIENDA_SIGN_STORE").orNull
+    val claveFirma = providers.environmentVariable("MULTITIENDA_SIGN_STORE_PASSWORD").orNull
+    val aliasFirma = providers.environmentVariable("MULTITIENDA_SIGN_ALIAS").orNull
+    val claveAlias = providers.environmentVariable("MULTITIENDA_SIGN_KEY_PASSWORD").orNull
+    val firmaLista = listOf(rutaFirma, claveFirma, aliasFirma, claveAlias).all { !it.isNullOrBlank() }
+    if (firmaLista) {
+        signingConfigs.create("entrega") {
+            storeFile = rootProject.file(rutaFirma!!)
+            storePassword = claveFirma
+            keyAlias = aliasFirma
+            keyPassword = claveAlias
+        }
+    }
     buildTypes {
+        debug { enableUnitTestCoverage = true }
         release {
+            if (firmaLista) signingConfig = signingConfigs.getByName("entrega")
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
@@ -58,7 +80,7 @@ dependencies {
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.0")
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
 
 
     implementation(platform(libs.androidx.compose.bom))
@@ -85,4 +107,42 @@ dependencies {
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     implementation(kotlin("test"))
+}
+
+// Cobertura del código lógico completo, no solamente los validadores que ya tienen tests.
+// El informe no declara cumplimiento: el umbral se comprueba por separado.
+val carpetasLogica = listOf(
+    "**/core/data/**", "**/core/navigation/**", "**/core/validation/**", "**/core/viewmodel/**",
+    "**/gestion/validation/**", "**/gestion/viewmodel/**", "**/gestion/repository/**", "**/gestion/export/**", "**/gestion/model/CsvExportador*",
+    "**/operador/validation/**", "**/operador/viewmodel/**"
+)
+val clasesLogica = files(
+    layout.buildDirectory.dir("tmp/kotlin-classes/debug"),
+    layout.buildDirectory.dir("intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes"),
+    layout.buildDirectory.dir("intermediates/javac/debug/compileDebugJavaWithJavac/classes")
+).asFileTree.matching {
+    include(carpetasLogica)
+    exclude("**/*Test*.*", "**/R.class", "**/R$*.class", "**/BuildConfig.*")
+}
+val datosCobertura = fileTree(layout.buildDirectory) {
+    include("outputs/unit_test_code_coverage/debugUnitTest/*.exec", "jacoco/testDebugUnitTest.exec", "**/testDebugUnitTest.exec")
+}
+tasks.register<JacocoReport>("jacocoTestReport") {
+    dependsOn("testDebugUnitTest")
+    sourceDirectories.setFrom(files("src/main/java"))
+    classDirectories.setFrom(clasesLogica)
+    executionData.setFrom(datosCobertura)
+    reports { html.required.set(true); xml.required.set(true) }
+    doFirst {
+        check(clasesLogica.files.any { it.extension == "class" }) { "No se encontraron clases lógicas compiladas; revisa las rutas de AGP." }
+        check(datosCobertura.files.isNotEmpty()) { "No se encontró el archivo de ejecución JaCoCo." }
+    }
+}
+tasks.register<JacocoCoverageVerification>("verificarCoberturaLogica") {
+    dependsOn("jacocoTestReport")
+    classDirectories.setFrom(clasesLogica)
+    executionData.setFrom(datosCobertura)
+    violationRules {
+        rule { limit { counter = "LINE"; value = "COVEREDRATIO"; minimum = "0.80".toBigDecimal() } }
+    }
 }

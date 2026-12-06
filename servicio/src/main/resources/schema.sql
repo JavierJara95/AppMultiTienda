@@ -23,3 +23,12 @@ CREATE TABLE IF NOT EXISTS sesiones (
     vence TIMESTAMP WITH TIME ZONE NOT NULL
 );
 CREATE INDEX IF NOT EXISTS sesiones_vencimiento ON sesiones(vence);
+
+-- Perfil editable sin cambiar la identidad usada por permisos o inventario.
+ALTER TABLE cuentas ADD COLUMN IF NOT EXISTS nombre_visible VARCHAR(80) NOT NULL DEFAULT '';
+ALTER TABLE cuentas ADD COLUMN IF NOT EXISTS correo VARCHAR(120) NOT NULL DEFAULT '';
+CREATE TABLE IF NOT EXISTS recuperaciones (
+    nombre VARCHAR(40) PRIMARY KEY REFERENCES cuentas(nombre) ON DELETE CASCADE,
+    huella CHAR(64) NOT NULL,
+    vence TIMESTAMP WITH TIME ZONE NOT NULL
+);

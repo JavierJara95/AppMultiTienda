@@ -14,7 +14,15 @@ data class TokenRespuesta(val token: String)
 data class CambioClaveRequest(val actual: String, val nueva: String)
 /** El administrador no necesita conocer la contraseña anterior del usuario. */
 data class RestablecerClaveRequest(val nueva: String)
+data class PerfilDatos(val nombreVisible: String = "", val correo: String = "")
+data class CodigoRecuperacion(val codigo: String, val minutos: Int)
+data class SolicitudRecuperacion(val usuario: String, val codigo: String, val nueva: String)
 interface CuentasApi {
+    @GET("api/mi-cuenta/perfil") suspend fun perfil(@Header("Authorization") acceso: String): PerfilDatos
+    @PUT("api/mi-cuenta/perfil") suspend fun actualizarPerfil(@Header("Authorization") acceso: String, @Body datos: PerfilDatos): PerfilDatos
+    @POST("api/usuarios/{nombre}/recuperacion") suspend fun emitirRecuperacion(@Header("Authorization") acceso: String, @Path("nombre") nombre: String): CodigoRecuperacion
+    @POST("api/recuperacion/confirmar") suspend fun recuperar(@Body datos: SolicitudRecuperacion)
+
     @PUT("api/mi-cuenta/clave") suspend fun cambiarClave(@Header("Authorization") acceso: String, @Body datos: CambioClaveRequest)
     @PUT("api/usuarios/{nombre}/clave") suspend fun restablecerClave(
         @Header("Authorization") acceso: String,
@@ -49,7 +57,13 @@ object CuentasRemotas {
             .build()
             .create(CuentasApi::class.java)
     }
+    private val reportesApi by lazy {
+        Retrofit.Builder().baseUrl(BuildConfig.REPORTES_URL).client(clienteHttp)
+            .addConverterFactory(GsonConverterFactory.create()).build()
+            .create(com.duoc.appmultitienda.gestion.repository.ReportesApi::class.java)
+    }
     @Volatile private var acceso = ""
+    suspend fun consultarReportes(datos: com.duoc.appmultitienda.gestion.repository.SolicitudReporte) = reportesApi.consultar(acceso, datos)
     val inventario: InventarioApi by lazy {
         val cliente = clienteHttp.newBuilder().addInterceptor { cadena ->
             cadena.proceed(cadena.request().newBuilder().header("Authorization", acceso).build())
@@ -70,6 +84,10 @@ object CuentasRemotas {
     fun salir() { acceso = "" }
     suspend fun roles() = api.roles(acceso)
     suspend fun crear(alta: Alta) = api.crear(acceso, alta)
+    suspend fun perfil() = api.perfil(acceso)
+    suspend fun actualizarPerfil(datos: PerfilDatos) = api.actualizarPerfil(acceso, datos)
+    suspend fun emitirRecuperacion(nombre: String) = api.emitirRecuperacion(acceso, nombre)
+    suspend fun recuperar(datos: SolicitudRecuperacion) = api.recuperar(datos)
     suspend fun cambiarMiClave(actual: String, nueva: String) = api.cambiarClave(acceso, CambioClaveRequest(actual, nueva))
     suspend fun restablecerClave(nombre: String, nueva: String) =
         api.restablecerClave(acceso, nombre, RestablecerClaveRequest(nueva))

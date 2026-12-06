@@ -144,6 +144,7 @@ private fun EditorProductoDialog(
     val idsPrevios = remember(original) { original?.second?.map { it.tiendaId }?.toSet().orEmpty() }
     val marcadas = remember { mutableStateListOf<String>().apply { addAll(idsPrevios) } }
     var guardando by remember { mutableStateOf(false) }
+    var errores by remember { mutableStateOf(emptyMap<String, String>()) }
     var mensaje by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
@@ -155,20 +156,21 @@ private fun EditorProductoDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 OutlinedTextField(value = sku, onValueChange = { sku = it.uppercase() },
-                    label = { Text("Código interno (SKU)") }, enabled = previo == null, singleLine = true)
+                    label = { Text("Código interno (SKU)") }, enabled = previo == null, singleLine = true, isError = "sku" in errores, supportingText = { errores["sku"]?.let { Text(it) } })
                 if (previo != null) Text("El SKU no se cambia para conservar referencias históricas.",
                     color = Muted, style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(value = barras, onValueChange = { barras = it.filter(Char::isDigit) },
                     label = { Text("Código de barras (8 a 14 dígitos)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-                OutlinedTextField(value = nombre, onValueChange = { nombre = it }, label = { Text("Nombre") }, singleLine = true)
-                OutlinedTextField(value = categoria, onValueChange = { categoria = it }, label = { Text("Categoría") }, singleLine = true)
-                OutlinedTextField(value = unidad, onValueChange = { unidad = it }, label = { Text("Unidad (ud, kg, etc.)") }, singleLine = true)
-                OutlinedTextField(value = ubicacion, onValueChange = { ubicacion = it }, label = { Text("Ubicación / pasillo") }, singleLine = true)
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, isError = "barras" in errores, supportingText = { errores["barras"]?.let { Text(it) } })
+                OutlinedTextField(value = nombre, onValueChange = { nombre = it }, label = { Text("Nombre") }, singleLine = true, isError = "nombre" in errores, supportingText = { errores["nombre"]?.let { Text(it) } })
+                OutlinedTextField(value = categoria, onValueChange = { categoria = it }, label = { Text("Categoría") }, singleLine = true, isError = "categoria" in errores, supportingText = { errores["categoria"]?.let { Text(it) } })
+                OutlinedTextField(value = unidad, onValueChange = { unidad = it }, label = { Text("Unidad (ud, kg, etc.)") }, singleLine = true, isError = "unidad" in errores, supportingText = { errores["unidad"]?.let { Text(it) } })
+                OutlinedTextField(value = ubicacion, onValueChange = { ubicacion = it }, label = { Text("Ubicación / pasillo") }, singleLine = true, isError = "ubicacion" in errores, supportingText = { errores["ubicacion"]?.let { Text(it) } })
                 OutlinedTextField(value = minimo, onValueChange = { minimo = it.filter(Char::isDigit) },
                     label = { Text("Stock mínimo por sucursal") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, isError = "minimo" in errores, supportingText = { errores["minimo"]?.let { Text(it) } })
                 Text("Asignar a sucursales", fontWeight = FontWeight.SemiBold)
+                errores["sucursales"]?.let { Text(it, color = Error) }
                 sucursales.forEach { sucursal ->
                     val fija = sucursal.id in idsPrevios
                     Row(verticalAlignment = Alignment.CenterVertically,
@@ -191,8 +193,9 @@ private fun EditorProductoDialog(
         },
         confirmButton = {
             TextButton(enabled = !guardando, onClick = {
-                val cantidadMin = minimo.toIntOrNull()
-                if (cantidadMin == null) { mensaje = "Ingresa un stock mínimo válido."; return@TextButton }
+                errores = com.duoc.appmultitienda.core.validation.CatalogoValidator.validar(sku, barras, nombre, categoria, unidad, ubicacion, minimo, marcadas.toList())
+                if (errores.isNotEmpty()) return@TextButton
+                val cantidadMin = minimo.toInt()
                 scope.launch {
                     guardando = true
                     try {

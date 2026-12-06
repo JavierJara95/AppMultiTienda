@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
 class ReportesSucursalesViewModel(
-    private val repository: ReportesSucursalesRepository = FakeReportesSucursalesRepository()
+    private val repository: ReportesSucursalesRepository
 ) : ViewModel() {
     val sucursales = repository.sucursales
     private val _seleccion = MutableStateFlow<String?>(null)
@@ -18,11 +18,23 @@ class ReportesSucursalesViewModel(
     private val _filas = MutableStateFlow<List<FilaReporte>>(emptyList())
     val filas: StateFlow<List<FilaReporte>> = _filas
 
+    private var versionConsulta = 0
+    private var consulta: kotlinx.coroutines.Job? = null
+    private val _ocupado = MutableStateFlow(false)
+    val ocupado = _ocupado.asStateFlow()
     init { actualizarReporte() }
     fun seleccionar(id: String?) { _seleccion.value = id; actualizarReporte() }
-    fun actualizarReporte() = viewModelScope.launch {
-        try { _filas.value = repository.obtenerMovimientos(_seleccion.value) }
-        catch (e: com.duoc.appmultitienda.core.model.FalloDatos) { _mensaje.value = e.message }
+    fun actualizarReporte() {
+        val version = ++versionConsulta
+        consulta?.cancel()
+        _ocupado.value = true
+        _mensaje.value = null
+        _filas.value = emptyList()
+        consulta = viewModelScope.launch {
+            try { _filas.value = repository.obtenerMovimientos(_seleccion.value) }
+            catch (e: com.duoc.appmultitienda.core.model.FalloDatos) { _mensaje.value = e.message }
+            finally { if (version == versionConsulta) _ocupado.value = false }
+        }
     }
     fun cambiarEstado(id: String, activa: Boolean) = viewModelScope.launch {
         _mensaje.value = if (repository.cambiarEstado(id, activa)) "Estado de sucursal actualizado (simulación)" else "Sucursal no encontrada"

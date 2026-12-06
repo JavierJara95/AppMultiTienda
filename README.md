@@ -1,18 +1,40 @@
-# MultiTienda
+# MultiTienda — EFT / Render
 
-Aplicación Android de inventario por sucursal. Kotlin y Jetpack Compose muestran catálogo, movimientos, conteos, reposiciones, historial y reportes según el perfil. Retrofit conecta la app con el único servicio Spring Boot. PostgreSQL en Render guarda los datos de negocio. El APK solo necesita la dirección HTTPS del servicio.
+Aplicación Android de inventario por sucursal. Kotlin, Jetpack Compose, MVVM, DataStore y Retrofit. **La configuración predeterminada vuelve a ser la del proyecto original de Javier: `https://appmultitienda.onrender.com/`. No necesita Docker Desktop ni PostgreSQL local para ejecutar Android.**
 
-## Render
+## Ejecutar como antes
 
-1. Abre tu base PostgreSQL existente en el panel de Render. En **Info / Connect** identifica el hostname interno, el nombre de la base, el usuario y la contraseña.
-2. En el **Web Service** de MultiTienda, abre **Environment**. Conserva los valores actuales si apuntan a esa misma base. Configura:
-   - `SPRING_DATASOURCE_URL=jdbc:postgresql://HOST_INTERNO:5432/NOMBRE_BASE?sslmode=require`
-   - `SPRING_DATASOURCE_USERNAME=USUARIO_POSTGRES`
-   - `SPRING_DATASOURCE_PASSWORD=CONTRASEÑA_POSTGRES`
-   - `ADMIN_PASSWORD`: clave inicial de al menos ocho caracteres. Se usa únicamente si la tabla de cuentas está vacía.
-3. El servicio y la base deben estar en la misma región para usar el host interno. Usa el entorno Docker de Render con **Root Directory** `servicio` y **Dockerfile Path** `./Dockerfile` relativo a esa raíz. Si el servicio ya estaba funcionando con su Dockerfile, conserva la configuración. El servicio escucha en `PORT`.
-4. Despliega el commit actualizado y espera el estado **Live**. Spring ejecuta `schema.sql`. Conserva las cuentas existentes y crea las tablas de inventario. Si vas a importar un inventario del dispositivo, hazlo antes de registrar operaciones.
-5. En el proyecto Android, abre `gradle.properties` y comprueba `MULTITIENDA_API_URL=https://appmultitienda.onrender.com/`. Sincroniza Gradle y pulsa **Run**. Repite la instalación en el segundo dispositivo. El cambio de backend y el de Android forman parte de la misma actualización.
+1. Abre la carpeta raíz en Android Studio y conserva el SDK/JDK del proyecto original.
+2. En `gradle.properties`, comprueba `MULTITIENDA_API_URL=https://appmultitienda.onrender.com/` y `MULTITIENDA_REPORTES_URL=` (vacío).
+3. Sincroniza Gradle y pulsa Run. Usa las cuentas existentes. No inicialices una base nueva ni cambies las variables de Render.
+4. El login, catálogo, inventario, escáner y reportes usan el servicio existente. Los endpoints nuevos de perfil, recuperación y Swagger requieren que Render despliegue el backend actualizado de esta copia.
+
+## Actualizar el backend existente en Render
+
+Antes de integrar, verifica la compilación y las pruebas, respalda PostgreSQL y revisa los cambios con Javier. En el Web Service existente conserva su repositorio, región, Root Directory `servicio`, Dockerfile `./Dockerfile` y variables `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` y `ADMIN_PASSWORD`. No publiques las credenciales. Docker se usa en la infraestructura de Render, no en tu PC. El Dockerfile original no fue modificado. Al desplegar el commit actualizado, Spring ejecuta `schema.sql`, que añade dos columnas de perfil y una tabla de recuperación mediante IF NOT EXISTS, sin eliminar datos. Verifica el estado Live y Swagger en `https://appmultitienda.onrender.com/swagger-ui/index.html`. La migración y el despliegue todavía no fueron ejecutados.
+
+## Segundo servicio: opcional, no requerido para usar la aplicación
+
+`servicio-reportes/` conserva la implementación adicional de reportes como alternativa para la rúbrica. **Por defecto no se llama a ese servicio**: Gerencia usa el adaptador original de inventario. Si el equipo decide desplegarlo, crear otro Web Service en Render con raíz `servicio-reportes`, una base PostgreSQL separada y variables `INVENTARIO_URL` (URL HTTPS del servicio principal), `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` y `SPRING_DATASOURCE_PASSWORD`. Solo después de comprobar su funcionamiento, establecer `MULTITIENDA_REPORTES_URL` con su URL HTTPS terminada en `/`. Hasta entonces la integración de dos microservicios independientes no está acreditada. No se ha creado ni desplegado ese servicio.
+
+## Pruebas y firma
+
+- Windows, raíz del proyecto: `.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest`.
+- Cobertura: `.\gradlew.bat :app:jacocoTestReport :app:verificarCoberturaLogica --no-configuration-cache`. La cobertura del 80% todavía no está demostrada.
+- Backend: `mvn verify` dentro de `servicio` y, opcionalmente, `servicio-reportes`. Las pruebas unitarias no requieren Docker ni una base real.
+- `herramientas/firmar_release.ps1` permite generar un APK firmado con Render original y el segundo servicio opcional. No publiques el JKS ni contraseñas.
+- `compose.pruebas.yaml` y `herramientas/prueba_integracion_local.py` quedan únicamente para pruebas aisladas opcionales. Para ejecutarlas contra servicios locales, sobreescribe ambas URL mediante propiedades Gradle: `-PMULTITIENDA_API_URL=http://10.0.2.2:8080/ -PMULTITIENDA_REPORTES_URL=http://10.0.2.2:8081/`. Nunca apuntes las pruebas de escritura automatizada a la base real.
+- Los cambios nuevos de perfil y recuperación deben probarse primero en una base de pruebas. Las funcionalidades originales también requieren regresión manual. No hay certificación de compilación o cobertura.
+
+## Endpoints adicionales
+
+| Método | Ruta | Función |
+|---|---|---|
+| GET, PUT | `/api/mi-cuenta/perfil` | Perfil editable |
+| POST | `/api/usuarios/{nombre}/recuperacion` | Código de recuperación emitido por administrador autorizado |
+| POST | `/api/recuperacion/confirmar` | Recuperar contraseña sin sesión |
+| GET | `/v3/api-docs` | Documentación OpenAPI |
+| POST | `/api/reportes/consultas` | Solo segundo servicio opcional |
 
 ## Datos y permisos
 
@@ -66,7 +88,7 @@ Si solo usaste el catálogo inicial, el backend lo crea en PostgreSQL en la prim
 ```powershell
 .\gradlew.bat :app:installDebug "-PMULTITIENDA_API_URL=http://10.0.2.2:8080/"
 ```
-Para el celular compila e instala con la URL HTTPS de Render. Los dos servicios pueden consultar la misma base en la nube.
+Para el celular compila e instala con la URL HTTPS de Render. La app usa el servicio principal existente; el servicio de reportes opcional usa su propia base.
 
 **Prueba funcional.** Inicia sesión con una cuenta que tenga el privilegio de movimiento. Registra la entrada de dos unidades. Desde una segunda sesión consulta el mismo SKU y sucursal, actualiza y verifica el saldo y el historial. Con una cuenta sin ese privilegio verifica que no pueda registrar la entrada.
 
@@ -80,3 +102,11 @@ Para el celular compila e instala con la URL HTTPS de Render. Los dos servicios 
 4. Repite el ingreso con la casilla desmarcada. La sesión se mantiene solo en memoria mientras vive el proceso.
 
 Archivos para la defensa: `Tokens.java` emite, verifica y revoca; `FiltroToken.java` autentica las peticiones; `CuentasApi.kt` obtiene y envía el token; `TokenDataStore.kt` cifra y persiste; `InventarioRemoto.kt` restaura el inventario con la sesión válida; `SesionViewModel.kt` coordina la interfaz. Las cuentas y permisos se consultan en la base al validar el token. Los clientes anteriores siguen pudiendo usar HTTP Basic.
+
+## Corrección del perfil (06-12-2026)
+
+La versión Android y la versión de Spring Boot en Render deben corresponder al mismo commit. El perfil utiliza `GET` y `PUT /api/mi-cuenta/perfil` con el token Bearer de la sesión; los cuatro roles pueden modificar únicamente su nombre visible y correo. La cuenta y sus permisos permanecen intactos. Las cuentas previas sin nombre visible muestran su identificador hasta que lo editen. El nuevo nombre se devuelve en `/api/sesion` al volver a iniciar sesión. La migración de `schema.sql` conserva los registros existentes.
+
+Si aparece HTTP 403 mientras el resto de la aplicación funciona, comprueba el commit desplegado en Render: una versión antigua puede no tener el endpoint. El error 401 indica que debe renovarse la sesión; 404/405 indican que la operación no está disponible en el backend. Para corregir una versión desactualizada, integra el código completo (incluida la carpeta `servicio`), despliega ese commit en el Web Service existente de Render y espera a que figure Live antes de instalar el nuevo APK. No cambies la base PostgreSQL ni sus variables; no se necesita Docker local. Si Render falla al desplegar, revisa sus logs antes de sustituir la versión estable.
+
+Prueba de aceptación: con una cuenta de cada rol, inicia sesión, abre el perfil, cambia nombre y correo de prueba, guarda, cierra el perfil y vuelve a abrirlo. Cierra sesión y entra otra vez: deben persistir los datos y el rol original. Verifica además que una cuenta sin sesión válida no puede leer ni modificar datos y que el catálogo y stock se mantienen. Usa datos ficticios durante las pruebas. Estas pruebas de dispositivo y despliegue están pendientes de ejecución.

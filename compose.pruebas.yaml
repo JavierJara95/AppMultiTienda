@@ -1,0 +1,57 @@
+# Entorno aislado, no conecta a Render ni modifica inventario real.
+services:
+  postgres-pruebas:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: multitienda_pruebas
+      POSTGRES_USER: multitienda
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U multitienda -d multitienda_pruebas"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    volumes:
+      - pruebas-db:/var/lib/postgresql/data
+  servicio-pruebas:
+    build: ./servicio
+    depends_on:
+      postgres-pruebas:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Define ADMIN_PASSWORD}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-pruebas:5432/multitienda_pruebas
+      SPRING_DATASOURCE_USERNAME: multitienda
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD}
+  postgres-reportes:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: reportes_pruebas
+      POSTGRES_USER: reportes
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U reportes -d reportes_pruebas"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    volumes:
+      - reportes-db:/var/lib/postgresql/data
+  reportes-pruebas:
+    build: ./servicio-reportes
+    depends_on:
+      postgres-reportes:
+        condition: service_healthy
+      servicio-pruebas:
+        condition: service_started
+    ports:
+      - "127.0.0.1:8081:8081"
+    environment:
+      INVENTARIO_URL: http://servicio-pruebas:8080
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-reportes:5432/reportes_pruebas
+      SPRING_DATASOURCE_USERNAME: reportes
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD}
+volumes:
+  reportes-db:
+  pruebas-db:

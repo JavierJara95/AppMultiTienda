@@ -218,7 +218,7 @@ fun InicioOperadorScreen(
         }
         Secundario("Cambiar ubicación", icon = Icons.Default.Sync, onClick = onUbicacion)
         Text(
-            "${d.usuario?.id} · Sesión de demostración",
+            "${d.usuario?.id} · Sesión activa",
             color = Color(0xFFA9C5D6),
             style = MaterialTheme.typography.bodySmall,
         )

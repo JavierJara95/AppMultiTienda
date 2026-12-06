@@ -43,9 +43,15 @@ private class ReportesLocales(private val repo: InventarioGateway) : ReportesSuc
 
 @Composable
 fun GerenciaOriginalRoot(repo: InventarioGateway, sesion: SesionViewModel) {
-    val adapter = remember(repo) { ReportesLocales(repo) }
+    val adapter = remember(repo) {
+        // El servicio existente de Render es la fuente por defecto. El segundo
+        // servicio solo se usa si fue desplegado y configurado explícitamente.
+        if (com.duoc.appmultitienda.BuildConfig.REPORTES_URL.isNotBlank())
+            com.duoc.appmultitienda.gestion.repository.ReportesRemotosRepository()
+        else ReportesLocales(repo)
+    }
     val vm: ReportesSucursalesViewModel = viewModel(
-        key = "gerencia-informes-original",
+        key = "gerencia-informes:${repo.datos.value.usuario?.id}",
         factory = vmFactory { ReportesSucursalesViewModel(adapter) }
     )
     val contexto = androidx.compose.ui.platform.LocalContext.current
@@ -70,7 +76,7 @@ fun GerenciaOriginalRoot(repo: InventarioGateway, sesion: SesionViewModel) {
                     IconButton(onClick = { mostrarCambioClave = true }) {
                         Icon(
                             imageVector = Icons.Default.Lock,
-                            contentDescription = "Cambiar mi contraseña",
+                            contentDescription = "Mi perfil y contraseña",
                             tint = androidx.compose.ui.graphics.Color.White
                         )
                     }
@@ -92,10 +98,11 @@ fun GerenciaOriginalRoot(repo: InventarioGateway, sesion: SesionViewModel) {
     if (mostrarCambioClave) {
         AlertDialog(
             onDismissRequest = { mostrarCambioClave = false },
-            title = { Text("Contraseña de Gerencia") },
+            title = { Text("Perfil de Gerencia") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    CambiarClaveCard(alCompletar = {
+                    datosActuales.usuario?.let { PerfilCard(it.id) }
+                    CambiarClaveCard(usuario = datosActuales.usuario?.id.orEmpty(), alCompletar = {
                         mostrarCambioClave = false
                         sesion.logout()
                     })

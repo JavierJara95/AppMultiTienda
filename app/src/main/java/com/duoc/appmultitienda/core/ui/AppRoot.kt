@@ -542,12 +542,9 @@ private fun SesionActiva(
                                     Linea("Rol", user.rol.rolVisible())
                                     Linea("Ubicación", d.tienda?.nombre ?: "Todas")
                                 }
-                                AvisoBox(
-                                    "Demostración académica",
-                                    "Datos académicos. Inventario y cuentas en el backend remoto; token local cifrado con DataStore.",
-                                )
                                 ClimaExternoCard()
-                                CambiarClaveCard(alCompletar = { sesion.logout() })
+                                PerfilCard(user.id)
+                                CambiarClaveCard(usuario = user.id, alCompletar = { sesion.logout() })
                                 if (!gerente) Secundario("Cambiar ubicación") { ir("ubicacion") }
                                 Principal("Cerrar sesión", enabled = !busy) { sesion.logout() }
                             }

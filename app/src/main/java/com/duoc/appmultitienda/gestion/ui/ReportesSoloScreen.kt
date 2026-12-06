@@ -19,6 +19,8 @@ import com.duoc.appmultitienda.gestion.viewmodel.ReportesSucursalesViewModel
 fun ReportesSoloEntry(vm: ReportesSucursalesViewModel) {
     val contexto = LocalContext.current
     val filas by vm.filas.collectAsState()
+    val ocupado by vm.ocupado.collectAsState()
+    val sucursales by vm.sucursales.collectAsState()
     val seleccion by vm.seleccion.collectAsState()
     val mensaje by vm.mensaje.collectAsState()
     var pdfPendiente by remember { mutableStateOf<ByteArray?>(null) }
@@ -46,8 +48,10 @@ fun ReportesSoloEntry(vm: ReportesSucursalesViewModel) {
     Column(Modifier.fillMaxSize().background(GestionColores.fondo).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Reportes de inventario", style = MaterialTheme.typography.headlineSmall)
         Text("Perfil Gerencia: consulta y exportación exclusivamente", style = MaterialTheme.typography.bodySmall)
+        TextButton(onClick = vm::actualizarReporte, enabled = !ocupado) { Text("Actualizar reporte") }
+        if (ocupado) LinearProgressIndicator(Modifier.fillMaxWidth())
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            val opciones = listOf(null to "Todas", "SUC-01" to "Alameda", "SUC-02" to "Norte")
+            val opciones = listOf(null to "Todas") + sucursales.map { it.id to it.nombre.removePrefix("Tienda ").removePrefix("Bodega ") }
             opciones.forEachIndexed { index, (id, nombre) ->
                 SegmentedButton(
                     selected = seleccion == id,
@@ -61,13 +65,13 @@ fun ReportesSoloEntry(vm: ReportesSucursalesViewModel) {
             Button(onClick = {
                 csvPendiente = vm.csvActual().toByteArray(Charsets.UTF_8)
                 guardarCsv.launch("multitienda_reporte.csv")
-            }, modifier = Modifier.weight(1f)) { Text("CSV") }
+            }, enabled = !ocupado && filas.isNotEmpty(), modifier = Modifier.weight(1f)) { Text("CSV") }
             OutlinedButton(onClick = {
                 try {
                     pdfPendiente = PdfReporteExportador.generar(filas, seleccion ?: "Todas")
                     guardarPdf.launch("multitienda_reporte.pdf")
                 } catch (e: Exception) { vm.notificarExportacion("Error creando PDF: ${e.message}") }
-            }, modifier = Modifier.weight(1f)) { Text("PDF") }
+            }, enabled = !ocupado && filas.isNotEmpty(), modifier = Modifier.weight(1f)) { Text("PDF") }
         }
         HorizontalDivider()
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {

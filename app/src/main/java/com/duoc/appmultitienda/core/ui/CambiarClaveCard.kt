@@ -1,68 +1,30 @@
 package com.duoc.appmultitienda.core.ui
 
-import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import com.duoc.appmultitienda.core.data.CuentasRemotas
-import kotlinx.coroutines.launch
-import retrofit2.HttpException
-import java.io.IOException
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.duoc.appmultitienda.core.data.CuentaRepositoryRemoto
+import com.duoc.appmultitienda.core.viewmodel.CuentaViewModel
+import com.duoc.appmultitienda.vmFactory
 
-/** Formulario real: la clave actual se verifica en Spring Boot, no en Android. */
+/** Validación y operaciones asíncronas fuera de la UI. */
 @Composable
-fun CambiarClaveCard(alCompletar: () -> Unit) {
-    var claveActual by remember { mutableStateOf("") }
-    var claveNueva by remember { mutableStateOf("") }
-    var confirmacion by remember { mutableStateOf("") }
-    var mensaje by remember { mutableStateOf("") }
-    var cargando by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-
+fun CambiarClaveCard(usuario: String, alCompletar: () -> Unit) {
+    val vm: CuentaViewModel = viewModel(key = "cambio-clave:$usuario", factory = vmFactory { CuentaViewModel(CuentaRepositoryRemoto) })
+    val s by vm.ui.collectAsStateWithLifecycle()
+    LaunchedEffect(usuario) { vm.limpiar() }
+    DisposableEffect(vm) { onDispose { vm.limpiar() } }
+    LaunchedEffect(s.exito, s.ocupado) { if (s.exito && !s.ocupado) { vm.limpiar(); alCompletar() } }
     Tarjeta {
         Text("Cambiar mi contraseña", style = MaterialTheme.typography.titleMedium)
-        CampoContrasena(
-            valor = claveActual, onValor = { claveActual = it },
-            etiqueta = "Contraseña actual", habilitado = !cargando
-        )
-        CampoContrasena(
-            valor = claveNueva, onValor = { claveNueva = it },
-            etiqueta = "Contraseña nueva (mínimo 8 caracteres)", habilitado = !cargando
-        )
-        CampoContrasena(
-            valor = confirmacion, onValor = { confirmacion = it },
-            etiqueta = "Confirmar contraseña nueva", habilitado = !cargando
-        )
-        mensaje.takeIf { it.isNotBlank() }?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        Principal("Actualizar contraseña", enabled = !cargando, busy = cargando) {
-            mensaje = when {
-                claveActual.isBlank() -> "Ingresa la contraseña actual."
-                claveNueva.length < 8 || claveNueva.toByteArray(Charsets.UTF_8).size > 72 ->
-                    "La contraseña nueva debe tener al menos 8 caracteres y máximo 72 bytes."
-                claveNueva != confirmacion -> "La confirmación no coincide."
-                claveNueva == claveActual -> "Utiliza una contraseña diferente de la anterior."
-                else -> ""
-            }
-            if (mensaje.isNotEmpty()) return@Principal
-            cargando = true
-            scope.launch {
-                try {
-                    CuentasRemotas.cambiarMiClave(claveActual, claveNueva)
-                    claveActual = ""; claveNueva = ""; confirmacion = ""
-                    alCompletar() // Cerrar sesión: todos los tokens fueron revocados.
-                } catch (e: HttpException) {
-                    mensaje = when (e.code()) {
-                        400 -> "La contraseña actual es incorrecta o la nueva no es válida."
-                        401, 403 -> "Sesión caducada. Vuelve a iniciar sesión."
-                        404 -> "Actualiza el backend de Render para habilitar esta función."
-                        else -> "Error del servicio: ${e.code()}."
-                    }
-                } catch (_: IOException) {
-                    mensaje = "Sin conexión. No se pudo confirmar el cambio."
-                } finally {
-                    cargando = false
-                }
-            }
-        }
+        CampoContrasena(s.actual, { vm.editarClave(actual = it) }, "Contraseña actual", habilitado = !s.ocupado, esError = "actual" in s.errores)
+        s.errores["actual"]?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        CampoContrasena(s.nueva, { vm.editarClave(nueva = it) }, "Contraseña nueva (mínimo 8 caracteres)", habilitado = !s.ocupado, esError = "nueva" in s.errores)
+        s.errores["nueva"]?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        CampoContrasena(s.confirmar, { vm.editarClave(confirmar = it) }, "Confirmar contraseña nueva", habilitado = !s.ocupado, esError = "confirmar" in s.errores)
+        s.errores["confirmar"]?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        s.mensaje?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        Principal("Actualizar contraseña", enabled = !s.ocupado, busy = s.ocupado, onClick = vm::cambiar)
     }
 }

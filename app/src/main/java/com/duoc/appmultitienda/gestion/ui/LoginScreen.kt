@@ -30,6 +30,8 @@ fun LogoMarca() {
 
 @Composable
 fun LoginScreen(s: AccesoUi, onEditar: (String?, String?, Boolean?) -> Unit, onLogin: () -> Unit) {
+    var recuperar by remember { mutableStateOf(false) }
+    if (recuperar) com.duoc.appmultitienda.core.ui.RecuperarClaveDialog(s.usuario) { recuperar = false }
     var visible by rememberSaveable { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
     FondoMarino(Modifier.fillMaxSize()) {
@@ -169,6 +171,9 @@ fun LoginScreen(s: AccesoUi, onEditar: (String?, String?, Boolean?) -> Unit, onL
                 busy = s.ocupado,
                 onClick = onLogin,
             )
+            TextButton(onClick = { recuperar = true }, enabled = !s.ocupado) {
+                Text("¿Olvidaste tu contraseña?", color = Color(0xFFCAE6F7))
+            }
             Text(
                 "¿Necesitas acceso? Contacta a tu administrador.",
                 color = Color(0xFF9FBDCF),

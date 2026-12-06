@@ -10,3 +10,11 @@
 #-keepclassmembers class fqcn.of.javascript.interface.for.webview {
 #   public *;
 #}
+# Retrofit/Gson deserialize server DTOs by their JSON field names.
+-keep class com.duoc.appmultitienda.core.model.** { *; }
+-keep class com.duoc.appmultitienda.core.data.PerfilDatos { *; }
+-keep class com.duoc.appmultitienda.core.data.CodigoRecuperacion { *; }
+-keep class com.duoc.appmultitienda.core.data.SolicitudRecuperacion { *; }
+-keep class com.duoc.appmultitienda.gestion.model.** { *; }
+-keep class com.duoc.appmultitienda.gestion.repository.SolicitudReporte { *; }
+-keep class com.duoc.appmultitienda.gestion.repository.RespuestaReporte { *; }

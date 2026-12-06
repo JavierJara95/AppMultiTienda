@@ -30,7 +30,13 @@ public class UsuariosApp {
     @Bean SecurityFilterChain seguridad(HttpSecurity http, Tokens tokens) throws Exception {
         return http.csrf(c -> c.disable()).sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .addFilterBefore(new FiltroToken(tokens), org.springframework.security.web.authentication.www.BasicAuthenticationFilter.class)
-            .authorizeHttpRequests(a -> a.requestMatchers("/api/usuarios/**").hasAuthority("usuarios")
+            .authorizeHttpRequests(a -> a
+            .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
+            .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/mi-cuenta/perfil").authenticated()
+            .requestMatchers(org.springframework.http.HttpMethod.PUT, "/api/mi-cuenta/perfil").authenticated()
+            .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/recuperacion/confirmar").permitAll()
+            .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
+            .requestMatchers("/api/usuarios/**").hasAuthority("usuarios")
             .anyRequest().authenticated()).httpBasic(b -> {}).build();
     }
     @Bean UserDetailsService login() {
@@ -50,7 +56,8 @@ public class UsuariosApp {
             String rol=rs.getString("rol");
             var tiendas=List.of("SUC-01","SUC-02","SUC-03");
             if(rol.equals("OPERADOR") || rol.equals("ENCARGADO")) tiendas=List.of("SUC-01");
-            return new Cuenta(p.getName(),p.getName(),rol,tiendas,Set.of(rs.getString("permisos").split(",")));
+            String visible = rs.getString("nombre_visible");
+            return new Cuenta(p.getName(), visible == null || visible.isBlank() ? p.getName() : visible, rol, tiendas, Set.of(rs.getString("permisos").split(",")));
         },p.getName());
     }
     /** Cambio autenticado de clave: no permite alterar cuentas ajenas ni roles. */
@@ -61,11 +68,11 @@ public class UsuariosApp {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void cambiarMiClave(Principal actor, @RequestBody CambioClave solicitud) {
         if (solicitud == null || solicitud.actual() == null || solicitud.nueva() == null ||
-            solicitud.nueva().length() < 8 ||
+            solicitud.nueva().isBlank() || solicitud.actual().equals(solicitud.nueva()) || solicitud.nueva().length() < 8 ||
             solicitud.nueva().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La nueva clave requiere al menos 8 caracteres (máximo 72 bytes)");
 
-        String hash = db.query("select hash from cuentas where nombre=? and activa=true",
+        String hash = db.query("select hash from cuentas where nombre=? and activa=true for update",
             (rs, fila) -> rs.getString("hash"), actor.getName()).stream().findFirst()
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
         if (!encoder.matches(solicitud.actual(), hash))
