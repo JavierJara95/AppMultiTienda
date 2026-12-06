@@ -1,0 +1,36 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "01b69cd2dd367a6c5db77e4bfb891556",
+    "entities": [
+      {
+        "tableName": "sesiones",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`servidor` TEXT NOT NULL, `tokenCifrado` TEXT, PRIMARY KEY(`servidor`))",
+        "fields": [
+          {
+            "fieldPath": "servidor",
+            "columnName": "servidor",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tokenCifrado",
+            "columnName": "tokenCifrado",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "servidor"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '01b69cd2dd367a6c5db77e4bfb891556')"
+    ]
+  }
+}

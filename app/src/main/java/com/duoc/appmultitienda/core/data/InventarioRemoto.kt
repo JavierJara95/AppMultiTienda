@@ -11,15 +11,23 @@ import kotlinx.coroutines.sync.withLock
 import retrofit2.HttpException
 import java.io.IOException
 
-class InventarioRemoto(context: Context) : InventarioGateway {
-    private val tokens = TokenRoomStore(context)
-    private val api = CuentasRemotas.inventario
+/** Las dependencias se inyectan para probar la lógica sin llamar a Render ni abrir Room real. */
+class InventarioRemoto internal constructor(
+    private val tokens: TokenRoomStore,
+    private val api: InventarioApi,
+    private val dispositivo: android.content.SharedPreferences,
+) : InventarioGateway {
+    /** Constructor normal de producción: se conserva la misma integración existente. */
+    constructor(context: Context) : this(
+        TokenRoomStore(context),
+        CuentasRemotas.inventario,
+        context.applicationContext.getSharedPreferences("acceso", Context.MODE_PRIVATE),
+    )
     private val estado = MutableStateFlow(Datos())
     override val datos = estado.asStateFlow()
     private val mutex = Mutex()
     private val ajustes = mutableMapOf<String,String>()
     // El nombre recordado es una preferencia del dispositivo previa al inicio de sesión.
-    private val dispositivo = context.applicationContext.getSharedPreferences("acceso", Context.MODE_PRIVATE)
 
     private suspend fun <T> llamada(esCambio: Boolean = false, peticion: suspend () -> T): T =
         try { peticion() }

@@ -127,7 +127,10 @@ val clasesLogica = files(
     layout.buildDirectory.dir("intermediates/javac/debug/compileDebugJavaWithJavac/classes")
 ).asFileTree.matching {
     include(carpetasLogica)
+    // Room genera estas implementaciones automáticamente mediante KSP: no son lógica escrita por el equipo.
+    // SesionRoomDatabase.kt y SesionDao.kt (clases fuente) NO se excluyen.
     exclude("**/*Test*.*", "**/R.class", "**/R$*.class", "**/BuildConfig.*")
+    exclude("**/SesionDao_Impl*.class", "**/SesionRoomDatabase_Impl*.class")
 }
 val datosCobertura = fileTree(layout.buildDirectory) {
     include("outputs/unit_test_code_coverage/debugUnitTest/*.exec", "jacoco/testDebugUnitTest.exec", "**/testDebugUnitTest.exec")

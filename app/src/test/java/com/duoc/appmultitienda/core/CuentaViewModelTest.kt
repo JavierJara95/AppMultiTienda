@@ -9,7 +9,7 @@ import kotlinx.coroutines.test.*
 import org.junit.*
 import org.junit.Assert.*
 import java.io.IOException
-import okhttp3.ResponseBody.Companion.toResponseBody
+import okhttp3.ResponseBody
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CuentaViewModelTest {
@@ -68,7 +68,10 @@ class CuentaViewModelTest {
         assertFalse(vm.ui.value.exito); assertFalse(vm.ui.value.ocupado); assertNotNull(vm.ui.value.mensaje)
     }
     @Test fun error403NoSeConfundeConSesionVencida() = runTest(dispatcher) {
-        val respuesta = retrofit2.Response.error<PerfilDatos>(403, "".toResponseBody())
+        val respuesta = retrofit2.Response.error<PerfilDatos>(
+            403,
+            ResponseBody.create(null, "")
+        )
         coEvery { repo.leer() } throws retrofit2.HttpException(respuesta)
         val vm = CuentaViewModel(repo)
         vm.cargarPerfil(); advanceUntilIdle()
@@ -77,7 +80,10 @@ class CuentaViewModelTest {
         assertTrue(vm.ui.value.mensaje.orEmpty().contains("403"))
     }
     @Test fun error404IndicaBackendDesactualizado() = runTest(dispatcher) {
-        val respuesta = retrofit2.Response.error<PerfilDatos>(404, "".toResponseBody())
+        val respuesta = retrofit2.Response.error<PerfilDatos>(
+            404,
+            ResponseBody.create(null, "")
+        )
         coEvery { repo.leer() } throws retrofit2.HttpException(respuesta)
         val vm = CuentaViewModel(repo)
         vm.cargarPerfil(); advanceUntilIdle()
